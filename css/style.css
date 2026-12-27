@@ -56,9 +56,9 @@ button:hover{background:var(--fill2)}button:disabled{opacity:.5;cursor:default}
 .leaflet-tooltip{border:0;border-radius:10px;background:var(--card);color:var(--ink);box-shadow:0 3px 16px rgba(0,0,0,.2);padding:7px 11px;font-size:13px}.leaflet-tooltip::before{display:none}
 .pin svg{display:block;filter:drop-shadow(0 2px 4px rgba(0,0,0,.3))}.pin path{fill:#0071e3;stroke:#fff;stroke-width:2}.pin circle{fill:#fff}
 .stn{fill:#fff;fill-opacity:1;stroke:#1d1d1f}.stn.k-lvl{fill:#64b5ff}.stn.k-buoy{fill:#ffd24a}.stn.k-ice{fill:#d5f3fb;stroke-dasharray:3 2}
-.osm{filter:saturate(.4) brightness(1.04)}:root[data-theme=dark] .osm{filter:invert(1) hue-rotate(180deg) saturate(.35) brightness(.95) contrast(.88)}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .osm{filter:invert(1) hue-rotate(180deg) saturate(.35) brightness(.95) contrast(.88)}}
-.rr{transition:opacity .28s linear;pointer-events:none}
+.osm{filter:saturate(.15) brightness(1.1) contrast(.95)}.leaflet-rain-pane{mix-blend-mode:multiply;pointer-events:none}:root[data-theme=dark] .leaflet-rain-pane{mix-blend-mode:normal}:root[data-theme=dark] .osm{filter:invert(1) hue-rotate(180deg) saturate(.35) brightness(.95) contrast(.88)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .leaflet-rain-pane{mix-blend-mode:normal}:root:not([data-theme=light]) .osm{filter:invert(1) hue-rotate(180deg) saturate(.35) brightness(.95) contrast(.88)}}
+.rr{transition:opacity .45s linear;pointer-events:none}
 .radar{display:grid;grid-template-columns:auto 1fr auto;gap:8px 14px;align-items:center;padding:14px 18px 14px}
 .rrow{grid-column:1/-1;display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}.rrow #rspan{color:var(--ink2);font-size:14px}.rrow .tog{margin-left:auto}.radar .seg button{min-width:0;min-height:30px;padding:3px 13px;font-size:14px}
 #play{min-width:84px}.track{min-width:0;padding-top:4px}.radar input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:50px;height:26px;margin:0;background:none;cursor:pointer;--t:linear-gradient(90deg,var(--accent) calc(var(--now,1)*100%),var(--fc) 0)}

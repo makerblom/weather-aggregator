@@ -9,7 +9,8 @@
     map = L.map('map', { zoomControl: false, minZoom: 5, maxZoom: 14 }).setView([lat, lon], 9);
     L.control.zoom({ position: 'topright' }).addTo(map);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'osm', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
-    layers = [0, 1].map(() => new CanvasOverlay(document.createElement('canvas'), map.getBounds(), { opacity: 0, zIndex: 300, attribution: '<a href="https://www.ilmatieteenlaitos.fi/avoin-data">FMI</a>' }).addTo(map));
+    map.createPane('rain').style.zIndex = 350; // above the map, below the station markers
+    layers = [0, 1].map(() => new CanvasOverlay(document.createElement('canvas'), map.getBounds(), { pane: 'rain', opacity: 0, attribution: '<a href="https://www.ilmatieteenlaitos.fi/avoin-data">FMI</a>' }).addTo(map));
     stations = L.layerGroup().addTo(map);
     pin = L.marker([lat, lon], { draggable: true, icon: L.divIcon({ className: 'pin', html: '<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39C15 39 28 23 28 14A13 13 0 0 0 2 14C2 23 15 39 15 39z"/><circle cx="15" cy="14" r="4.5"/></svg>', iconSize: [30, 40], iconAnchor: [15, 39] }) }).addTo(map);
     pin.on('dragend', () => { const p = pin.getLatLng(); pick(p.lat, p.lng); });
@@ -21,6 +22,7 @@
     $('ron').onchange = e => { on = e.target.checked; stop(); $('radar').classList.toggle('off', !on); if (on) show(idx); else layers.forEach(l => l.setOpacity(0)); };
     $('rstep').onclick = e => { const b = e.target.closest('[data-min]'); if (!b || +b.dataset.min === step) return; step = +b.dataset.min; try { localStorage.setItem('kk.step', step); } catch (x) { } labels(); const go = playing; stop(); build(true).then(() => { if (go) play(); }); };
     labels(); build(true);
+    const recolour = () => { labels(); show(idx); }; new MutationObserver(recolour).observe(document.documentElement, { attributeFilter: ['data-theme'] }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', recolour);
     new ResizeObserver(() => map.invalidateSize()).observe($('map'));
     setInterval(() => { if (!document.hidden && !playing) build(false); }, 12e4); // a new image comes every five minutes
   }
@@ -65,7 +67,7 @@
   async function play() {
     const me = playing = Date.now(); btn(true); const v = view || (view = Radar.view(map, .12)); await Promise.allSettled(frames.map(f => fetchFrame(f, v))); if (playing !== me) return; btn();
     let i = idx >= frames.length - 1 || idx === nowAt ? 0 : idx;
-    while (playing === me) { await Promise.all([show(i), sleep(i === frames.length - 1 ? 1500 : i === nowAt ? 800 : 330)]); i = (i + 1) % frames.length; }
+    while (playing === me) { await Promise.all([show(i), sleep(i === frames.length - 1 ? 2200 : i === nowAt ? 1500 : step === 5 ? 750 : 950)]); i = (i + 1) % frames.length; }
   }
   function stop() { playing = 0; btn(); }
   function refresh() { if (map && !playing) build(false); }

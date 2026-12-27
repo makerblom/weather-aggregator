@@ -6,14 +6,22 @@
   const KIND = { fine: { dir: 'finrad', re: /(\d{12})_finland_cappi_600_dbzh_finrad_qc\.tif$/ }, wide: { dir: 'finradfast', re: /(\d{12})_composite_cappi_600_rate_finradfast_qc\.tif$/ } };
   /* FMI's own relation between reflectivity and rain rate: Z = 223 R^1.53 */
   const toDbz = r => 10 * Math.log10(223 * Math.pow(r, 1.53));
-  const STOPS = [[.06, 170, 218, 255, 0], [.12, 150, 208, 255, .55], [.4, 84, 168, 248, .72], [1, 30, 112, 226, .8], [2.5, 28, 170, 130, .84], [5, 250, 212, 58, .88], [10, 246, 140, 34, .9], [25, 224, 48, 44, .92], [60, 158, 24, 140, .94]];
-
-  const LUT = new Uint32Array(1024);
-  for (let i = 0; i < 1024; i++) {
-    const d = i / 8 - 32; let k = STOPS.findIndex(s => toDbz(s[0]) > d); if (k === 0) continue;
-    const a = STOPS[(k < 0 ? STOPS.length : k) - 1], b = k < 0 ? a : STOPS[k], f = a === b ? 0 : (d - toDbz(a[0])) / (toDbz(b[0]) - toDbz(a[0])), m = j => a[j] + (b[j] - a[j]) * f;
-    LUT[i] = (Math.round(m(4) * 255) << 24 | Math.round(m(3)) << 16 | Math.round(m(2)) << 8 | Math.round(m(1))) >>> 0;
-  }
+  /* mm/h, red, green, blue, opacity. The light theme needs stronger colours to stand out from a pale map. */
+  const COLOURS = {
+    dark: [[.06, 170, 218, 255, 0], [.12, 150, 208, 255, .55], [.4, 84, 168, 248, .72], [1, 30, 112, 226, .8], [2.5, 28, 170, 130, .84], [5, 250, 212, 58, .88], [10, 246, 140, 34, .9], [25, 224, 48, 44, .92], [60, 158, 24, 140, .94]],
+    light: [[.06, 130, 195, 250, 0], [.12, 118, 187, 249, .82], [.4, 66, 150, 242, .9], [1, 28, 104, 224, .93], [2.5, 0, 156, 108, .95], [5, 252, 194, 0, .96], [10, 246, 116, 0, .96], [25, 214, 24, 34, .97], [60, 146, 0, 126, .97]],
+  };
+  const theme = () => document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const table = S => {
+    const o = new Uint32Array(1024);
+    for (let i = 0; i < 1024; i++) {
+      const d = i / 8 - 32; let k = S.findIndex(s => toDbz(s[0]) > d); if (k === 0) continue;
+      const a = S[(k < 0 ? S.length : k) - 1], b = k < 0 ? a : S[k], f = a === b ? 0 : (d - toDbz(a[0])) / (toDbz(b[0]) - toDbz(a[0])), m = j => a[j] + (b[j] - a[j]) * f;
+      o[i] = (Math.round(m(4) * 255) << 24 | Math.round(m(3)) << 16 | Math.round(m(2)) << 8 | Math.round(m(1))) >>> 0;
+    }
+    return o;
+  };
+  const LUTS = { dark: table(COLOURS.dark), light: table(COLOURS.light) };
   /* Cubic B-spline weights for 64 positions inside a cell: smooth, with no visible squares. */
   const W = new Float32Array(65 * 4);
   for (let i = 0; i <= 64; i++) { const t = i / 64, u = 1 - t; W.set([u * u * u / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (3 * u * u * u - 6 * u * u + 4) / 6, t * t * t / 6], i * 4); }
@@ -116,7 +124,7 @@
     return { d, w, h, x0: g.x0 + c0 * g.T * g.res, y0: g.y0 - r0 * g.T * g.res, res: g.res };
   }
   function draw(cv, v, G) {
-    cv.width = v.w; cv.height = v.h; const cx = cv.getContext('2d'), im = cx.createImageData(v.w, v.h), out = new Uint32Array(im.data.buffer), { d, w } = G, mx = G.w - 3, my = G.h - 3, Q = v.Q;
+    cv.width = v.w; cv.height = v.h; const cx = cv.getContext('2d'), im = cx.createImageData(v.w, v.h), out = new Uint32Array(im.data.buffer), { d, w } = G, mx = G.w - 3, my = G.h - 3, Q = v.Q, LUT = LUTS[theme()];
     for (let y = 0; y < v.h; y++) {
       const j = y / Q | 0, fy = y / Q - j;
       for (let i = 0, x = 0; x < v.w; i++) {
@@ -132,6 +140,6 @@
     }
     cx.putImageData(im, 0, 0);
   }
-  const legend = () => { const a = toDbz(.12), z = toDbz(60), pos = r => (toDbz(r) - a) / (z - a) * 100; return { css: 'linear-gradient(90deg,' + STOPS.slice(1).map(s => `rgb(${s[1]},${s[2]},${s[3]}) ${pos(s[0]).toFixed(1)}%`).join(',') + ')', ticks: [.3, 1, 2.5, 5, 10, 25].map(r => [r, pos(r)]) }; };
+  const legend = () => { const a = toDbz(.12), z = toDbz(60), pos = r => (toDbz(r) - a) / (z - a) * 100; return { css: 'linear-gradient(90deg,' + COLOURS[theme()].slice(1).map(s => `rgb(${s[1]},${s[2]},${s[3]}) ${pos(s[0]).toFixed(1)}%`).join(',') + ')', ticks: [.3, 1, 2.5, 5, 10, 25].map(r => [r, pos(r)]) }; };
   window.Radar = { motion, ahead, frames, view, load, draw, legend };
 })();
