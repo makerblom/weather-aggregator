@@ -1,43 +1,78 @@
 # Weather Aggregator
 
-Fishing weather for the Finnish coast and lakes. Puts forecasts and measurements side by side so you can draw your own conclusions. Plain HTML, CSS and JavaScript: no build step, no server, no API keys.
+**Fishing weather for the Finnish coast and lakes, on one page.**
 
-## Publish on GitHub Pages
+### [Open the app](https://makerblom.github.io/weather-aggregator/)
 
-1. Create a repository, for example `weather-aggregator`, and upload everything in this folder to its root (`index.html` must be at the top level).
-2. In the repository, open Settings, then Pages. Under "Build and deployment" choose "Deploy from a branch", `main`, `/ (root)`.
-3. The site appears at `https://<user>.github.io/weather-aggregator/`.
+![Weather station readings and rain radar for Vaasa](docs/overview.jpg)
 
-With your own domain, enter it on the same Pages screen and add the DNS records GitHub asks for. All paths are relative, so nothing in the code changes.
+Planning a fishing trip often means checking several weather sites. Weather Aggregator puts forecasts and real measurements side by side for any spot in Finland. It does not tell you whether the fish will bite: it shows the numbers and leaves the conclusions to you.
 
-To try it on your own computer, run `python -m http.server` in this folder and open http://localhost:8000.
+The app is in Finnish and English and works on phones and computers. There is nothing to install and no account to create.
+
+## What you can see
+
+- **Forecasts side by side.** Yr and the Finnish Meteorological Institute (FMI) for up to 10 days: wind, gusts, wind direction, air pressure, temperature, rain, humidity and cloud cover. A separate column shows how much they disagree.
+- **Weather station.** The latest readings from the nearest FMI station. You can switch to another station nearby.
+- **Air pressure trend.** Three days of measured pressure, followed by the forecasts.
+- **Rain radar.** The past one or three hours of rain, and a forecast for the next hour.
+- **At sea.** Water level and whether it is rising or falling, wave height, wave buoys and water temperature.
+- **On lakes.** Water level with its weekly trend, water temperature and ice thickness.
+- **Sun and moon.** Rise and set times, and the moon phase.
+
+![Wind, gust and air pressure charts comparing two forecasts with measurements](docs/charts.jpg)
+
+## How to use it
+
+1. **Pick a spot.** Search for a place or lake, tap the map, or use your location.
+2. **Compare.** Drag across any chart. The table and all the other charts move to the same hour.
+3. **Play the radar.** Blue on the timeline is measured rain, purple is forecast. You can choose 5 or 15 minute steps and change the speed.
+4. **Save your spots.** Your regular places stay at the top of the page.
+
+## Good to know
+
+- **Not for navigation.** Check the [official FMI warnings](https://en.ilmatieteenlaitos.fi/warnings) before you go out on the water.
+- **Ice thickness is one measurement, at one point, on one day.** Always test the ice yourself.
+- **Wave height is for open water.** Among islands the app uses the nearest open-water point, so sheltered water is usually calmer.
+- **The rain forecast moves existing rain along its current path.** It cannot see showers that form or fade on the way, so trust it most for the first half hour.
+- **Lake data is updated once a day at most,** and not every lake has a gauge.
+
+## Privacy
+
+The app has no account, cookies or analytics of its own. Saved spots and settings stay in your browser. To fetch data, your browser sends the chosen location directly to the weather services listed below.
 
 ## Data sources
 
-| What | Source | Notes |
-|---|---|---|
-| Forecast "Yr" | MET Norway Locationforecast 2.0 | Hourly for a few days, then 6-hourly |
-| Forecast "Ilmatieteen laitos" | FMI open data, edited forecast | Hourly, about 10 days |
-| Weather station | FMI weather stations | Latest readings (every 10 min) and 3 days of history. Nearest station with wind by default, others selectable. Tiles a station does not measure are hidden; pressure then comes from the nearest station that has it |
-| Rain radar | FMI radar GeoTIFFs on AWS | 250 m grid close up, 1 km zoomed out, drawn in the browser. 5 or 15 min steps, newest image about 5 min old |
-| Rain forecast, next hour | Worked out from the radar images | Moves the newest image along the motion seen in the past 30 min. Cannot see rain that forms or fades on the way |
-| Sea level | FMI gauges and sea level model | Trend: change over 3 h, steady if under 2 cm |
-| Waves | FMI WAM model and wave buoys | Among islands, uses the nearest open-water point |
-| Lake level, ice, water temperature | Syke hydrology API | Daily. Trend: change over 7 days, steady if under 1 cm |
-| Sun and moon | MET Norway Sunrise 3.0 | |
-| Place search | Open-Meteo geocoding (GeoNames), lakes from Syke | Open-Meteo is free for non-commercial use |
-| Foreca | Link only | Its API is paid |
+| Data | Source |
+|---|---|
+| Yr forecast, sun and moon | [MET Norway](https://api.met.no/) |
+| FMI forecast, weather stations, radar, sea level, waves | [Finnish Meteorological Institute open data](https://en.ilmatieteenlaitos.fi/open-data) |
+| Lake levels, ice and lake water temperature | [Finnish Environment Institute (Syke)](https://www.syke.fi/) |
+| Map | [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
+| Place search | [Open-Meteo](https://open-meteo.com/) and [GeoNames](https://www.geonames.org/) |
 
-## If the site gets popular
+Data from MET Norway, FMI and Syke is used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and has been adapted for display. This is an independent project and is not affiliated with any of these organisations.
 
-MET Norway allows direct browser calls for low-traffic sites and asks busy ones to use a caching proxy. A small Cloudflare Worker or Netlify function in front of `api.met.no` is enough: change the addresses in `js/sources.js`. The same function could hold a Foreca API key.
+## How it is built
 
-## Files
+Plain HTML, CSS and JavaScript, with no build step, server or API keys. Your browser fetches everything straight from the open data services.
 
-- `js/sources.js`: every data request, returns unified data. Add a new forecast here.
-- `js/app.js`: page state and rendering. `MODELS` lists the forecasts shown.
-- `js/charts.js`: SVG charts and icons. `js/map.js`: map. `js/radar.js`: radar download and drawing. `js/nowcast.js`: rain motion and the one-hour forecast. `js/i18n.js`: Finnish and English text.
-- `css/style.css`: colours are variables at the top.
-- `vendor/`: Leaflet (BSD-2) and Inter (OFL), used where Apple's own system font is not available.
+- **Radar:** the app reads FMI's raw radar files and draws them itself, on a 250 m grid when zoomed in.
+- **Rain forecast:** it compares recent radar images to work out how the rain is moving, then carries the newest image forward.
+- **Libraries:** [Leaflet](https://leafletjs.com/) for the map and the [Inter](https://rsms.me/inter/) typeface.
 
-Saved spots, language and theme are stored in the visitor's own browser.
+To run it on your own computer:
+
+```
+git clone https://github.com/makerblom/weather-aggregator.git
+cd weather-aggregator
+python -m http.server
+```
+
+Then open http://localhost:8000.
+
+## Author
+
+Made by Max Åkerblom. See more of my projects in my [GIS portfolio](https://makerblom.github.io).
+
+Found a problem or have an idea? [Open an issue](https://github.com/makerblom/weather-aggregator/issues).

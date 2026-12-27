@@ -96,7 +96,7 @@
     const r = rainToStart(rows(s, { Temperature: 'temp', WindSpeedMS: 'wind', HourlyMaximumGust: 'gust', WindDirection: 'dir', Pressure: 'pres', Precipitation1h: 'rain', PoP: 'pop', WeatherSymbol3: 'ws', TotalCloudCover: 'cloud', Humidity: 'hum' }));
     r.forEach(x => { x.sym = fmiSym(x.ws); });
     if (!r.length) throw new Error('empty');
-    return { rows: r, updated: s[0].run, place: s[0].name, region: s[0].region };
+    return { rows: r, updated: s[0].run, place: s[0].name, region: s[0].region === 'Finland' ? s[0].name : s[0].region }; // for a town itself FMI gives the country as the region
   }
 
   /* ---- Measured weather: nearest station with wind, nearest with pressure, past three days ---- */
