@@ -3,7 +3,7 @@
   /* An image overlay whose image is our own canvas, so Leaflet moves and zooms it for us. */
   const CanvasOverlay = L.ImageOverlay.extend({ _initImage() { const c = this._image = this._url; c.classList.add('leaflet-image-layer', 'rr'); if (this._zoomAnimated) c.classList.add('leaflet-zoom-animated'); c.onselectstart = c.onmousemove = L.Util.falseFn; } });
   const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
-  let map, pin, stations, ctl, frames = [], idx = 0, nowAt = 0, step = 5, on = true, playing = 0, seq = 0, view = null, layers = [], front = 0, failed = false;
+  let map, pin, stations, ctl, frames = [], idx = 0, nowAt = 0, step = 5, on = true, playing = 0, speed = 1, seq = 0, view = null, layers = [], front = 0, failed = false;
 
   function init(lat, lon, pick) {
     map = L.map('map', { zoomControl: false, minZoom: 5, maxZoom: 14 }).setView([lat, lon], 9);
@@ -17,6 +17,8 @@
     map.on('click', e => pick(e.latlng.lat, e.latlng.lng));
     map.on('moveend resize', () => { view = null; show(idx); });
     try { step = JSON.parse(localStorage.getItem('kk.step')) === 15 ? 15 : 5; } catch (e) { }
+    try { const q = JSON.parse(localStorage.getItem('kk.speed')); if ([.5, 1, 2].includes(q)) speed = q; } catch (e) { }
+    $('speed').onclick = () => { speed = { .5: 1, 1: 2, 2: .5 }[speed]; try { localStorage.setItem('kk.speed', speed); } catch (e) { } btn(); };
     $('play').onclick = () => playing ? stop() : play();
     $('frame').oninput = e => { stop(); show(+e.target.value); };
     $('ron').onchange = e => { on = e.target.checked; stop(); $('radar').classList.toggle('off', !on); if (on) show(idx); else layers.forEach(l => l.setOpacity(0)); };
@@ -35,7 +37,12 @@
     const g = Radar.legend(); $('rlegend').innerHTML = `<div class="ramp" style="background:${g.css}"></div><div class="rt">${g.ticks.map(t => `<span style="left:${t[1].toFixed(1)}%">${Fmt.num(t[0], t[0] % 1 ? 1 : 0)}</span>`).join('')}</div><b>mm/h</b>`;
     $('frame').setAttribute('aria-label', T('radar')); btn(); clock();
   }
-  const btn = busy => { $('play').textContent = T(busy ? 'loading' : playing ? 'pause' : 'play'); };
+  const ICON = { play: '<path d="M7 4.300v13.400a1 1 0 0 0 1.500.86l11-6.700a1 1 0 0 0 0-1.720l-11-6.700A1 1 0 0 0 7 4.300z"/>', pause: '<rect x="5" y="3.500" width="4.500" height="15" rx="1.400"/><rect x="12.500" y="3.500" width="4.500" height="15" rx="1.400"/>' };
+  function btn(busy) {
+    const b = $('play'), l = T(busy ? 'loading' : playing ? 'pause' : 'play'), k = playing ? 'pause' : 'play';
+    b.innerHTML = `<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">${ICON[k]}</svg>`; b.setAttribute('aria-label', l); b.title = l; b.classList.toggle('busy', !!busy);
+    $('speed').textContent = Fmt.num(speed, speed % 1 ? 1 : 0) + '×'; $('speed').setAttribute('aria-label', T('speed', { v: $('speed').textContent })); $('speed').title = T('speedT');
+  }
   function clock() {
     const f = frames[idx]; $('rtime').textContent = f ? Fmt.time(f.t) : failed ? T('radarErr') : ''; if (!f) { $('rspan').textContent = ''; return; }
     $('rspan').textContent = T(f.min ? 'rFc' : idx === nowAt ? 'rNew' : 'rObs', { m: f.min }); $('radar').classList.toggle('isfc', !!f.min); $('frame').setAttribute('aria-valuetext', Fmt.time(f.t) + ' ' + $('rspan').textContent);
@@ -67,7 +74,7 @@
   async function play() {
     const me = playing = Date.now(); btn(true); const v = view || (view = Radar.view(map, .12)); await Promise.allSettled(frames.map(f => fetchFrame(f, v))); if (playing !== me) return; btn();
     let i = idx >= frames.length - 1 || idx === nowAt ? 0 : idx;
-    while (playing === me) { await Promise.all([show(i), sleep(i === frames.length - 1 ? 2200 : i === nowAt ? 1500 : step === 5 ? 750 : 950)]); i = (i + 1) % frames.length; }
+    while (playing === me) { await Promise.all([show(i), sleep((i === frames.length - 1 ? 3000 : i === nowAt ? 2400 : step === 5 ? 1500 : 1800) / speed)]); i = (i + 1) % frames.length; }
   }
   function stop() { playing = 0; btn(); }
   function refresh() { if (map && !playing) build(false); }

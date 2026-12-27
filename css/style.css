@@ -58,10 +58,10 @@ button:hover{background:var(--fill2)}button:disabled{opacity:.5;cursor:default}
 .stn{fill:#fff;fill-opacity:1;stroke:#1d1d1f}.stn.k-lvl{fill:#64b5ff}.stn.k-buoy{fill:#ffd24a}.stn.k-ice{fill:#d5f3fb;stroke-dasharray:3 2}
 .osm{filter:saturate(.15) brightness(1.1) contrast(.95)}.leaflet-rain-pane{mix-blend-mode:multiply;pointer-events:none}:root[data-theme=dark] .leaflet-rain-pane{mix-blend-mode:normal}:root[data-theme=dark] .osm{filter:invert(1) hue-rotate(180deg) saturate(.35) brightness(.95) contrast(.88)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .leaflet-rain-pane{mix-blend-mode:normal}:root:not([data-theme=light]) .osm{filter:invert(1) hue-rotate(180deg) saturate(.35) brightness(.95) contrast(.88)}}
-.rr{transition:opacity .45s linear;pointer-events:none}
+.rr{transition:opacity .6s linear;pointer-events:none}
 .radar{display:grid;grid-template-columns:auto 1fr auto;gap:8px 14px;align-items:center;padding:14px 18px 14px}
 .rrow{grid-column:1/-1;display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}.rrow #rspan{color:var(--ink2);font-size:14px}.rrow .tog{margin-left:auto}.radar .seg button{min-width:0;min-height:30px;padding:3px 13px;font-size:14px}
-#play{min-width:84px}.track{min-width:0;padding-top:4px}.radar input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:50px;height:26px;margin:0;background:none;cursor:pointer;--t:linear-gradient(90deg,var(--accent) calc(var(--now,1)*100%),var(--fc) 0)}
+#play{width:46px;height:46px;padding:0;display:grid;place-items:center;background:var(--accent);color:#fff}#play:hover{background:color-mix(in srgb,var(--accent) 86%,#000)}#play svg{fill:currentColor}#play.busy svg{animation:pulse 1s ease-in-out infinite alternate}@keyframes pulse{to{opacity:.35}}#speed{min-width:46px;min-height:34px;padding:3px 10px;font-size:14px;font-weight:600}.track{min-width:0;padding-top:4px}.radar input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:50px;height:26px;margin:0;background:none;cursor:pointer;--t:linear-gradient(90deg,var(--accent) calc(var(--now,1)*100%),var(--fc) 0)}
 .radar{--fc:#8e5be8}.radar input::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--t)}.radar input::-moz-range-track{height:6px;border-radius:3px;background:var(--t)}
 .radar input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 5px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.12)}.radar input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 5px rgba(0,0,0,.35)}
 .rends{position:relative;display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);line-height:1.2;height:15px;margin:0 2px}.rends .nowt{position:absolute;transform:translateX(-50%);color:var(--ink);font-weight:600}.radar:not(.hasfc) .rends .nowt{transform:translateX(-100%)}
@@ -106,6 +106,6 @@ footer{border-top:1px solid var(--rule);padding-top:18px;font-size:13px;color:va
 #compare>.h{gap:12px}.stepper{width:100%}.stepper strong{flex:1;min-width:0;font-size:15px}
 .cmp thead td,.cmp tbody th{width:25%}.cmp thead th:last-child{width:14%}.cmp th,.cmp td{padding-right:5px}.cmp thead th{font-size:13px;line-height:1.25;vertical-align:bottom}.cmp .sw{display:block;margin-bottom:5px}.cmp td{font-size:16px}.cmp tbody th{font-size:14px;hyphens:auto}.cmp td small{font-size:12px;line-height:1.25}
 .ctl{position:static;padding:0;margin:0 0 14px;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}.keys{gap:6px 16px}.ctl .seg{width:100%}.ctl .seg button{flex:1}
-.radar{gap:8px 10px;padding:12px 14px}.tog{font-size:13px}.rrow{gap:6px 10px}.rrow #rspan{font-size:13px}.radar .seg button{padding:3px 9px}}
+.radar{gap:8px 10px;padding:12px 14px}.tog{font-size:13px}.rrow{gap:6px 8px}.rrow #rspan{font-size:13px}.radar .seg button{padding:3px 8px}#speed{min-width:40px;padding:3px 7px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media (forced-colors:active){.ln,.arr{stroke:CanvasText}.card{border:1px solid}}
