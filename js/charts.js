@@ -7,25 +7,29 @@
   function frame(v, w, h, top, bottom, labels) {
     const x = X(v, w); let s = '';
     if (v.now > v.t0) s += `<rect class="past" x="${L}" y="${top}" width="${n1(x(v.now) - L)}" height="${bottom - top}"/>`;
-    const px = (w - L - R) / ((v.t1 - v.t0) / H), every = px * 6 >= 34 ? 6 : px * 12 >= 34 ? 12 : 0, dayW = px * 24;
+    const px = (w - L - R) / ((v.t1 - v.t0) / H), every = [1, 2, 3, 6, 12].find(k => k * px >= 22) || 0, day = px * 24;
     for (let t = v.t0; t <= v.t1; t += H) {
-      const hr = Fmt.hour(t);
-      if (hr === 0) { s += `<line class="day" x1="${n1(x(t))}" x2="${n1(x(t))}" y1="${top}" y2="${bottom}"/>`; }
-      if (labels && hr === 0 && v.t1 - t > 8 * H && dayW > 26) s += `<text class="tick" x="${n1(x(t) + 4)}" y="${h - 4}">${dayW > 74 ? Fmt.day(t) : Fmt.wday(t)}</text>`;
-      else if (labels && every && dayW > 150 && hr === 12) s += `<text class="tick" text-anchor="middle" x="${n1(x(t))}" y="${h - 4}">12</text>`;
+      const hr = Fmt.hour(t), X0 = x(t);
+      if (hr === 0) s += `<line class="day" x1="${n1(X0)}" x2="${n1(X0)}" y1="${top}" y2="${labels ? h - 2 : bottom}"/>`;
+      else if (every && hr % every === 0) s += `<line class="hour" x1="${n1(X0)}" x2="${n1(X0)}" y1="${top}" y2="${bottom}"/>`;
+      if (!labels) continue;
+      if (every && hr % every === 0 && X0 > L + 5 && X0 < w - R - 5) s += `<text class="tick" text-anchor="middle" x="${n1(X0)}" y="${h - 20}">${String(hr).padStart(2, '0')}</text>`;
+      if ((hr === 0 || t === v.t0) && day > 24) { let e = t + H; while (Fmt.hour(e) !== 0) e += H; const room = x(Math.min(e, v.t1)) - X0; if (room > (day > 74 ? 62 : 20)) s += `<text class="tick dayn" x="${n1(X0 + 5)}" y="${h - 4}">${day > 74 ? Fmt.day(t) : Fmt.wday(t)}</text>`; }
     }
     return s;
   }
-  const cursor = (v, w, top, bottom) => { const x = n1(X(v, w)(v.cur)); return `<line class="cur" x1="${x}" x2="${x}" y1="${top}" y2="${bottom}"/>`; };
+const cursor = (v, w, top, bottom) => { const x = n1(X(v, w)(v.cur)); return `<line class="cur" x1="${x}" x2="${x}" y1="${top}" y2="${bottom}"/>`; };
+  /* Day and clock time of the cursor, over the hour labels. */
+  const flag = (v, w, h) => { const t = Fmt.wday(v.cur) + ' ' + Fmt.time(v.cur), W = 66, x = Math.min(w - R - W, Math.max(L, X(v, w)(v.cur) - W / 2)); return `<rect class="curp" x="${n1(x)}" y="${h - 34}" width="${W}" height="19" rx="9.5"/><text class="curt" text-anchor="middle" x="${n1(x + W / 2)}" y="${h - 20.5}">${t}</text>`; };
 
   function line(series, v, w, o) {
-    const h = o.h || 132, top = 8, bot = h - (o.labels === false ? 6 : 20), x = X(v, w), vis = series.map(s => Object.assign({}, s, { pts: s.pts.filter(p => p.v != null && p.t >= v.t0 && p.t <= v.t1) }));
+    const h = (o.h || 132) + 17, top = 8, bot = h - 37, x = X(v, w), vis = series.map(s => Object.assign({}, s, { pts: s.pts.filter(p => p.v != null && p.t >= v.t0 && p.t <= v.t1) }));
     const all = vis.flatMap(s => s.pts.map(p => p.v)); if (!all.length) return '';
     let lo = Math.min(...all), hi = Math.max(...all); if (o.zero) lo = 0;
     const need = o.span || 1; if (hi - lo < need) { if (o.zero) hi = need; else { const m = (hi + lo) / 2; lo = m - need / 2; hi = m + need / 2; } }
     const st = step(hi - lo, 4); lo = Math.floor(lo / st) * st; hi = Math.ceil(hi / st) * st;
     const y = q => bot - (q - lo) / (hi - lo) * (bot - top), dec = st % 1 ? 1 : 0;
-    let s = frame(v, w, h, top, bot, o.labels !== false);
+    let s = frame(v, w, h, top, bot, true);
     for (let q = lo; q <= hi + st / 9; q += st) s += `<line class="grid" x1="${L}" x2="${w - R}" y1="${n1(y(q))}" y2="${n1(y(q))}"/><text class="tick" text-anchor="end" x="${L - 6}" y="${n1(y(q) + 4)}">${Fmt.num(q, dec)}</text>`;
     s += cursor(v, w, top, bot);
     for (const l of vis) {
@@ -33,17 +37,17 @@
       s += `<path class="ln s-${l.id}" d="${d}"/>`;
       const c = App.at(l.pts, v.cur); if (c) s += `<circle class="dot s-${l.id}" cx="${n1(x(v.cur))}" cy="${n1(y(c.v))}" r="4"/>`;
     }
-    return svg(w, h, s, o.name);
+    return svg(w, h, s + flag(v, w, h), o.name);
   }
   /* One row of rain bars per source, common scale. */
   function bars(rowsBy, v, w, o) {
-    const rh = 34, h = rowsBy.length * rh + 20, x = X(v, w); let s = frame(v, w, h, 4, h - 18, true);
+    const rh = 34, h = rowsBy.length * rh + 41, x = X(v, w); let s = frame(v, w, h, 4, h - 37, true);
     rowsBy.forEach((r, i) => {
       const base = 4 + (i + 1) * rh - 4;
       s += `<line class="grid" x1="${L}" x2="${w - R}" y1="${base}" y2="${base}"/><text class="tick" text-anchor="end" x="${L - 6}" y="${base - 6}">${r.short}</text>`;
       for (const p of r.rows) { if (!(p.rain > 0.04) || p.t < v.t0 || p.t >= v.t1) continue; const a = x(p.t), b = x(Math.min(p.t + p.h * H, v.t1)), bh = Math.max(1.5, Math.min(1, p.rain / o.max) * (rh - 9)); s += `<rect class="bar s-${r.id}" x="${n1(a)}" y="${n1(base - bh)}" width="${n1(Math.max(1, b - a - (b - a > 4 ? 1 : 0)))}" height="${n1(bh)}"/>`; }
     });
-    return svg(w, h, s + cursor(v, w, 4, h - 18), o.name);
+    return svg(w, h, s + cursor(v, w, 4, h - 37) + flag(v, w, h), o.name);
   }
   /* One row of wind arrows per source. */
   function arrows(rowsBy, v, w, o) {

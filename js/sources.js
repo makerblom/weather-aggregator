@@ -198,9 +198,15 @@
     const [s, m] = await Promise.all([g('sun'), g('moon')]), ms = x => x && x.time ? Date.parse(x.time) : null;
     return { rise: ms(s.sunrise), set: ms(s.sunset), up: s.solarnoon.disc_centre_elevation > 0, mrise: ms(m.moonrise), mset: ms(m.moonset), phase: m.moonphase };
   }
+  /* Place names from GeoNames, lakes from Syke, because GeoNames search leaves most lakes out. */
   async function search(q) {
-    return cached('s' + I18N.lang + q, 36e5, async () => (JSON.parse((await get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=${I18N.lang}&countryCode=FI`)).text).results || []).map(r => ({ name: r.name, area: r.admin3 && r.admin3 !== r.name ? r.admin3 : r.admin1 || '', lat: r.latitude, lon: r.longitude })));
+    const places = cached('s' + I18N.lang + q, 36e5, async () => (JSON.parse((await get(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=${I18N.lang}&countryCode=FI`)).text).results || []).map(r => ({ name: r.name, area: r.admin3 && r.admin3 !== r.name ? r.admin3 : r.admin1 || '', lat: r.latitude, lon: r.longitude })));
+    const e = q.replace(/'/g, "''"), waters = q.length < 3 ? [] : odata('Paikka', `(Suure_Id eq 1 or Suure_Id eq 9 or Suure_Id eq 11) and (substringof('${e}',JarviNimi) or substringof('${e}',Nimi))`, '&$select=Nimi,JarviNimi,KuntaNimi,KoordLat,KoordLong&$top=60', 864e5)
+      .then(l => { const seen = new Set(); return l.map(p => ({ name: (p.JarviNimi || p.Nimi || '').replace(/\s*\(.*$/, '').trim(), area: p.KuntaNimi || '', lat: dms(p.KoordLat), lon: dms(p.KoordLong) })).filter(h => { const k = h.name + '|' + h.area; if (!h.name || !(h.lat > 53) || seen.has(k)) return false; seen.add(k); return true; }); });
+    const [a, b] = await Promise.allSettled([places, waters]); if (a.status === 'rejected' && b.status === 'rejected') throw a.reason;
+    const n = q.toLowerCase(), rank = h => { const x = h.name.toLowerCase(); return x === n ? 0 : x.startsWith(n) ? 1 : 2; };
+    return [...(a.value || []), ...(b.value || [])].sort((x, y) => rank(x) - rank(y)).slice(0, 10);
   }
 
-  window.Src = { yr, fmi: fmiForecast, observed, waveForecast, seaLevel, buoys, lakes, sky, search, hourFloor, H, clear: () => { for (const [k, e] of mem) if (e.until < Date.now()) mem.delete(k); } };
+  window.Src = { yr, fmi: fmiForecast, observed, waveForecast, seaLevel, buoys, lakes, sky, search, tm35, hourFloor, H, clear: () => { for (const [k, e] of mem) if (e.until < Date.now()) mem.delete(k); } };
 })();

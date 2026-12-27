@@ -1,73 +1,74 @@
-/* Map: spot picker, nautical chart, FMI rain radar animation, station markers. */
+/* Map: spot picker, rain radar animation, station markers. */
 (function () {
-  const WMS = 'https://openwms.fmi.fi/geoserver/Radar/wms?service=WMS&version=1.3.0&request=GetMap&layers=Radar:suomi_rr_eureffin&styles=&format=image/png&transparent=true&crs=EPSG:3857';
-  const STEP = 10 * 6e4, N = 13;
-  // "tries" is how many 5-minute steps the newest published image lags behind; it is learned from failed loads.
-  let map, pin, stations, sea, frames = [], idx = N - 1, timer = null, on = true, base = 0, tries = 2, ctl, ttl;
-  const $ = id => document.getElementById(id);
+  /* An image overlay whose image is our own canvas, so Leaflet moves and zooms it for us. */
+  const CanvasOverlay = L.ImageOverlay.extend({ _initImage() { const c = this._image = this._url; c.classList.add('leaflet-image-layer', 'rr'); if (this._zoomAnimated) c.classList.add('leaflet-zoom-animated'); c.onselectstart = c.onmousemove = L.Util.falseFn; } });
+  const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
+  let map, pin, stations, ctl, frames = [], idx = 0, nowAt = 0, step = 5, on = true, playing = 0, seq = 0, view = null, layers = [], front = 0, failed = false;
 
   function init(lat, lon, pick) {
-    map = L.map('map', { zoomControl: false, minZoom: 4, maxZoom: 16 }).setView([lat, lon], 9);
+    map = L.map('map', { zoomControl: false, minZoom: 5, maxZoom: 14 }).setView([lat, lon], 9);
     L.control.zoom({ position: 'topright' }).addTo(map);
-    const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'osm', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
-    sea = L.tileLayer('https://julkinen.traficom.fi/rasteripalvelu/wmts?service=WMTS&request=GetTile&version=1.0.0&layer=Traficom:Merikarttasarjat%20public&style=&format=image/png&tilematrixset=WGS84_Pseudo-Mercator&tilematrix=WGS84_Pseudo-Mercator:{z}&tilerow={y}&tilecol={x}', { minZoom: 9, maxZoom: 16, maxNativeZoom: 15, attribution: 'Merikartta © Traficom, CC BY 4.0' });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, className: 'osm', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(map);
+    layers = [0, 1].map(() => new CanvasOverlay(document.createElement('canvas'), map.getBounds(), { opacity: 0, zIndex: 300, attribution: '<a href="https://www.ilmatieteenlaitos.fi/avoin-data">FMI</a>' }).addTo(map));
     stations = L.layerGroup().addTo(map);
     pin = L.marker([lat, lon], { draggable: true, icon: L.divIcon({ className: 'pin', html: '<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 39C15 39 28 23 28 14A13 13 0 0 0 2 14C2 23 15 39 15 39z"/><circle cx="15" cy="14" r="4.5"/></svg>', iconSize: [30, 40], iconAnchor: [15, 39] }) }).addTo(map);
     pin.on('dragend', () => { const p = pin.getLatLng(); pick(p.lat, p.lng); });
     map.on('click', e => pick(e.latlng.lat, e.latlng.lng));
-    map.on('moveend', () => { stop(); frames.forEach(f => f.layer && f.layer.remove()); build(); });
-    map.osm = osm; labels(); build();
-    $('play').onclick = () => timer ? stop() : play();
+    map.on('moveend resize', () => { view = null; show(idx); });
+    try { step = JSON.parse(localStorage.getItem('kk.step')) === 15 ? 15 : 5; } catch (e) { }
+    $('play').onclick = () => playing ? stop() : play();
     $('frame').oninput = e => { stop(); show(+e.target.value); };
-    $('ron').onchange = e => { on = e.target.checked; stop(); $('radar').classList.toggle('off', !on); show(idx); };
-    $('rlegend').innerHTML = [['#93e8f2', '0,1'], ['#6cbd93', '0,3'], ['#4f8f5a', '0,9'], ['#eeea68', '2,2'], ['#dcbd3a', '4'], ['#e0953a', '10'], ['#dc642c', '25'], ['#b82a1c', '']].map(c => `<i style="background:${c[0]}"></i><span>${c[1]}</span>`).join('') + '<b>mm/h</b>';
+    $('ron').onchange = e => { on = e.target.checked; stop(); $('radar').classList.toggle('off', !on); if (on) show(idx); else layers.forEach(l => l.setOpacity(0)); };
+    $('rstep').onclick = e => { const b = e.target.closest('[data-min]'); if (!b || +b.dataset.min === step) return; step = +b.dataset.min; try { localStorage.setItem('kk.step', step); } catch (x) { } labels(); const go = playing; stop(); build(true).then(() => { if (go) play(); }); };
+    labels(); build(true);
     new ResizeObserver(() => map.invalidateSize()).observe($('map'));
+    setInterval(() => { if (!document.hidden && !playing) build(false); }, 12e4); // a new image comes every five minutes
   }
   function labels() {
     if (ctl) ctl.remove();
-    ctl = L.control.layers({ [T('mapBase')]: map.osm }, { [T('mapSea')]: sea, [T('mapStations')]: stations }, { position: 'topleft', collapsed: false }).addTo(map);
-    pin.unbindTooltip(); pin.getElement() && pin.getElement().setAttribute('aria-label', T('mapTip'));
-    btn();
+    ctl = L.control.layers(null, { [T('mapStations')]: stations }, { position: 'topleft', collapsed: false }).addTo(map);
+    pin.getElement() && pin.getElement().setAttribute('aria-label', T('mapTip'));
+    $('rstep').setAttribute('aria-label', T('rstep'));
+    $('rstep').innerHTML = [5, 15].map(m => `<button type="button" data-min="${m}" aria-pressed="${m === step}">${m} min</button>`).join('');
+    const g = Radar.legend(); $('rlegend').innerHTML = `<div class="ramp" style="background:${g.css}"></div><div class="rt">${g.ticks.map(t => `<span style="left:${t[1].toFixed(1)}%">${Fmt.num(t[0], t[0] % 1 ? 1 : 0)}</span>`).join('')}</div><b>mm/h</b>`;
+    $('frame').setAttribute('aria-label', T('radar')); btn(); clock();
   }
-  const btn = () => { $('play').textContent = T(timer ? 'pause' : 'play'); $('frame').setAttribute('aria-label', T('radar')); };
+  const btn = busy => { $('play').textContent = T(busy ? 'loading' : playing ? 'pause' : 'play'); };
+  function clock() {
+    const f = frames[idx]; $('rtime').textContent = f ? Fmt.time(f.t) : failed ? T('radarErr') : ''; if (!f) { $('rspan').textContent = ''; return; }
+    $('rspan').textContent = T(f.min ? 'rFc' : idx === nowAt ? 'rNew' : 'rObs', { m: f.min }); $('radar').classList.toggle('isfc', !!f.min); $('frame').setAttribute('aria-valuetext', Fmt.time(f.t) + ' ' + $('rspan').textContent);
+    $('rends').innerHTML = `<span>${Fmt.time(frames[0].t)}</span><span class="nowt" style="left:${nowAt / Math.max(1, frames.length - 1) * 100}%">${Fmt.time(frames[nowAt].t)}</span>${frames.length > nowAt + 1 ? `<span>${Fmt.time(frames[frames.length - 1].t)}</span>` : ''}`;
+  }
 
-  function build() {
-    base = Math.floor((Date.now() - 4 * 6e4) / 3e5) * 3e5 - tries * 3e5;
-    const s = map.getSize(), b = map.getBounds(), P = L.CRS.EPSG3857, a = P.project(b.getSouthWest()), c = P.project(b.getNorthEast());
-    if (!s.x || !s.y) return;
-    const u = `${WMS}&bbox=${[a.x, a.y, c.x, c.y].map(Math.round)}&width=${Math.min(s.x, 1200)}&height=${Math.min(s.y, 1200)}&time=`;
-    frames = Array.from({ length: N }, (_, i) => { const t = base - (N - 1 - i) * STEP; return { t, url: u + new Date(t).toISOString().slice(0, 19) + 'Z', b, layer: null }; });
-    show(idx);
+  async function build(reset) {
+    const atEnd = reset || idx === nowAt, old = frames[idx], me = step;
+    try { const l = await Radar.frames(step); if (me !== step) return; failed = false; if (!reset && frames.length && l[l.length - 1].t === frames[nowAt].t) return; frames = l; nowAt = l.length - 1; } catch (e) { console.warn('radar', e); if (!frames.length) { failed = true; clock(); } return; }
+    const k = atEnd ? -1 : frames.findIndex(f => f.t === old.t), base = frames[nowAt]; layout(); await show(k < 0 ? nowAt : k);
+    // The forecast hour follows when the motion has been worked out.
+    try {
+      const m = await Radar.motion(); if (me !== step || frames[nowAt] !== base) return; if (m.n < 3) return;
+      const more = []; for (let q = step; q <= 60; q += step) more.push({ t: base.t + q * 6e4, base, m, min: q }); frames = frames.slice(0, nowAt + 1).concat(more); layout(); clock();
+      if (!atEnd && k < 0) { const j = frames.findIndex(f => f.t === old.t); if (j > nowAt) show(j); }
+    } catch (e) { console.warn('radar forecast', e); }
   }
-  function load(f) {
-    if (f.layer) return f.layer;
-    f.layer = L.imageOverlay(f.url, f.b, { opacity: 0, className: 'rr', zIndex: 300, attribution: '<a href="https://www.ilmatieteenlaitos.fi/avoin-data">FMI</a>' });
-    f.done = new Promise(r => { f.layer.on('load', () => r(true)); f.layer.on('error', () => { f.bad = true; const el = f.layer.getElement(); if (el) el.style.display = 'none'; r(false); }); });
-    f.layer.addTo(map); return f.layer;
-  }
-  function show(i) {
-    idx = i; $('frame').value = i; const f = frames[i]; if (!f) return;
-    if (on) {
-      load(f).setOpacity(.7);
-      f.done.then(ok => {
-        if (ok) return;
-        if (frames[idx] !== f) return;
-        if (i === N - 1 && tries < 6) { tries++; frames.forEach(x => x.layer && x.layer.remove()); build(); } // the newest image is not out yet
-        else $('rtime').textContent = T('radarErr');
-      });
-    }
-    frames.forEach((x, k) => { if (x.layer && (k !== i || !on)) x.layer.setOpacity(0); });
-    $('rtime').textContent = Fmt.time(f.t);
+  /* Slider length, and the point on it where measured turns into forecast. */
+  function layout() { const n = Math.max(1, frames.length - 1); $('frame').max = n; $('radar').style.setProperty('--now', nowAt / n); $('radar').classList.toggle('hasfc', frames.length > nowAt + 1); $('frame').value = idx; }
+  const fetchFrame = (f, v) => { const w = f.min ? Radar.ahead(v, f.m, f.min) : v; return Radar.load(f.min ? f.base : f, w).then(g => ({ g, w })); };
+  /* Draws a frame on the hidden canvas and fades it in. */
+  async function show(i) {
+    const f = frames[i]; if (!f) return false; idx = i; $('frame').value = i; clock(); if (!on) return false;
+    const me = ++seq, v = view || (view = Radar.view(map, .12)); if (!v.w || !v.h) { view = null; return false; }
+    let r; try { r = await fetchFrame(f, v); } catch (e) { if (me === seq) { console.warn('radar', e); $('rtime').textContent = T('radarErr'); } return false; }
+    if (me !== seq || !on) return false;
+    const back = layers[1 - front]; Radar.draw(back.getElement(), r.w, r.g); back.setBounds(v.bounds); back.setOpacity(1); layers[front].setOpacity(0); front = 1 - front; return true;
   }
   async function play() {
-    timer = 1; btn(); const mine = frames; mine.forEach(load);
-    await Promise.all(mine.map(f => f.done));
-    if (!timer || mine !== frames) return;
-    const tick = () => { if (!timer) return; let n = (idx + 1) % N; while (frames[n].bad && n < N - 1) n++; show(n); timer = setTimeout(tick, n === N - 1 ? 1400 : 420); };
-    if (idx === N - 1) show(0); timer = setTimeout(tick, 420);
+    const me = playing = Date.now(); btn(true); const v = view || (view = Radar.view(map, .12)); await Promise.allSettled(frames.map(f => fetchFrame(f, v))); if (playing !== me) return; btn();
+    let i = idx >= frames.length - 1 || idx === nowAt ? 0 : idx;
+    while (playing === me) { await Promise.all([show(i), sleep(i === frames.length - 1 ? 1500 : i === nowAt ? 800 : 330)]); i = (i + 1) % frames.length; }
   }
-  function stop() { clearTimeout(timer); timer = null; btn(); }
-  function refresh() { if (!timer && map) { frames.forEach(f => f.layer && f.layer.remove()); tries = Math.max(0, tries - 1); build(); } }
+  function stop() { playing = 0; btn(); }
+  function refresh() { if (map && !playing) build(false); }
 
   function move(lat, lon, zoom) { pin.setLatLng([lat, lon]); if (zoom || !map.getBounds().pad(-.08).contains([lat, lon])) map.setView([lat, lon], zoom ? Math.max(map.getZoom(), zoom) : map.getZoom()); }
   function mark(list) {

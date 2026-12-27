@@ -180,7 +180,7 @@
   }
   function renderFoot() {
     const a = (u, n) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`, cc = a('https://creativecommons.org/licenses/by/4.0/', 'CC BY 4.0');
-    $('foot').innerHTML = `<p>${T('disclaimer')} ${a(I18N.lang === 'fi' ? 'https://www.ilmatieteenlaitos.fi/varoitukset' : 'https://en.ilmatieteenlaitos.fi/warnings', T('warnings'))}.</p><p>${T('footer', { l: [a('https://api.met.no/', 'MET Norway (Yr)'), a('https://www.ilmatieteenlaitos.fi/avoin-data', I18N.lang === 'fi' ? 'Ilmatieteen laitos' : 'Finnish Meteorological Institute'), a('https://www.syke.fi/', 'Syke'), a('https://www.traficom.fi/', 'Traficom')].join(', ') + ' (' + cc + '), ' + a('https://open-meteo.com/', 'Open-Meteo') + ', ' + a('https://www.geonames.org/', 'GeoNames') })}</p>`;
+    $('foot').innerHTML = `<p>${T('disclaimer')} ${a(I18N.lang === 'fi' ? 'https://www.ilmatieteenlaitos.fi/varoitukset' : 'https://en.ilmatieteenlaitos.fi/warnings', T('warnings'))}.</p><p>${T('footer', { l: [a('https://api.met.no/', 'MET Norway (Yr)'), a('https://www.ilmatieteenlaitos.fi/avoin-data', I18N.lang === 'fi' ? 'Ilmatieteen laitos' : 'Finnish Meteorological Institute'), a('https://www.syke.fi/', 'Syke')].join(', ') + ' (' + cc + '), ' + a('https://open-meteo.com/', 'Open-Meteo') + ', ' + a('https://www.geonames.org/', 'GeoNames') })}</p>`;
   }
   function marks() {
     const l = [], o = S.d.obs, g = S.d.sea, b = S.d.buoy, k = S.d.lake;
