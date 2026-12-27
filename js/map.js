@@ -74,7 +74,7 @@
   async function play() {
     const me = playing = Date.now(); btn(true); const v = view || (view = Radar.view(map, .12)); await Promise.allSettled(frames.map(f => fetchFrame(f, v))); if (playing !== me) return; btn();
     let i = idx >= frames.length - 1 || idx === nowAt ? 0 : idx;
-    while (playing === me) { await Promise.all([show(i), sleep((i === frames.length - 1 ? 3000 : i === nowAt ? 2400 : step === 5 ? 1500 : 1800) / speed)]); i = (i + 1) % frames.length; }
+    while (playing === me) { await Promise.all([show(i), sleep((i === frames.length - 1 ? 2500 : i === nowAt ? 2000 : 1000) / speed)]); i = (i + 1) % frames.length; }
   }
   function stop() { playing = 0; btn(); }
   function refresh() { if (map && !playing) build(false); }
