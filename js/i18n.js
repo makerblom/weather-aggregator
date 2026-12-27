@@ -12,6 +12,7 @@
     favs: ['Omat paikat', 'Saved spots'], 
     theme: ['Vaihda tumma tai vaalea', 'Switch dark or light'], lang: ['EN', 'FI'], langAria: ['Switch to English', 'Vaihda suomeksi'],
     near: ['lähellä: {n}', 'near {n}'],
+    pastNote: ['Katsot mennyttä hetkeä, josta on vain mittauksia.', 'You are looking at a past hour, which only has measurements.'], pastNow: ['Näytä ennusteet nyt', 'Show the forecasts now'],
     pickDay: ['Valitse päivä', 'Choose a day'], today: ['Tänään', 'Today'],
     compare: ['Ennusteet rinnakkain', 'Forecasts side by side'],
     now: ['Nyt', 'Now'], prev: ['Edellinen tunti', 'Previous hour'], next: ['Seuraava tunti', 'Next hour'],

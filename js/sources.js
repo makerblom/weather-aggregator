@@ -22,7 +22,9 @@
     mem.set(key, e);
     return e.p;
   }
-  async function get(url) {
+  /* One more try after a short wait if the network or the service hiccups. */
+  async function get(url) { try { return await getOnce(url); } catch (e) { if (/^HTTP 4/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 900)); return getOnce(url); } }
+  async function getOnce(url) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), 25000);
     try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); return { r, text: await r.text() }; }
     finally { clearTimeout(t); }
@@ -96,7 +98,9 @@
     const r = rainToStart(rows(s, { Temperature: 'temp', WindSpeedMS: 'wind', HourlyMaximumGust: 'gust', WindDirection: 'dir', Pressure: 'pres', Precipitation1h: 'rain', PoP: 'pop', WeatherSymbol3: 'ws', TotalCloudCover: 'cloud', Humidity: 'hum' }));
     r.forEach(x => { x.sym = fmiSym(x.ws); });
     if (!r.length) throw new Error('empty');
-    return { rows: r, updated: s[0].run, place: s[0].name, region: s[0].region === 'Finland' ? s[0].name : s[0].region }; // for a town itself FMI gives the country as the region
+    // Far out at sea the name is just coordinates, for a town itself the region is the country, and abroad there is no municipality.
+    const place = /^[\d.,\s-]+$/.test(s[0].name) ? '' : s[0].name, reg = s[0].region, region = reg === 'Finland' ? place : /^(Sweden|Estonia|Norway|Russia|Latvia|Lithuania|Denmark|Germany|Poland)$/.test(reg) ? '' : reg;
+    return { rows: r, updated: s[0].run, place, region };
   }
 
   /* ---- Measured weather: nearest station with wind, nearest with pressure, past three days ---- */

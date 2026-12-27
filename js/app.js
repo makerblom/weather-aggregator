@@ -34,6 +34,7 @@
   function go(lat, lon, name, zoom) {
     lat = +lat.toFixed(4); lon = +lon.toFixed(4); if (lat < 53 || lat > 72 || lon < 4 || lon > 33) return;
     Object.assign(S, { lat, lon, name: name || '', naming: false, stn: null }); MapView.move(lat, lon, zoom);
+    const now = Src.hourFloor(Date.now()); if (S.cur < now) S.cur = now; // forecasts start now, so a new place must not open on a past hour
     history.replaceState(null, '', '#' + lat + ',' + lon); store.set('last', { lat, lon, name: S.name }); load();
   }
 
@@ -100,6 +101,7 @@
     $('compare').innerHTML = `<div class="h"><h2>${T('compare')}</h2><div class="stepper"><button type="button" data-step="-1" aria-label="${T('prev')}">‹</button><strong aria-live="polite">${Fmt.long(t)}</strong><button type="button" data-step="1" aria-label="${T('next')}">›</button><button type="button" data-step="0" ${isNow ? 'disabled' : ''}>${T('now')}</button></div></div>
       <div class="scroll days" role="group" aria-label="${T('pickDay')}">${strip}</div>
       ${all ? `<p class="msg">${T('offline')} <button type="button" class="link" data-act="retry">${T('retry')}</button></p>` : ''}
+      ${t < Src.hourFloor(Date.now()) ? `<p class="past-note">${T('pastNote')} <button type="button" class="link" data-step="0">${T('pastNow')}</button></p>` : ''}
       <div class="card"><div class="scroll"><table class="cmp"><thead><tr><td></td>${MODELS.map(m => `<th scope="col"><i class="sw k-${m.id}"></i><span class="lng">${nm(m)}</span><span class="srt">${m.id === 'fmi' && I18N.lang === 'fi' ? 'Ilmat. laitos' : nm(m)}</span></th>`).join('')}<th scope="col"><i class="sw k-obs"></i>${T('measured')}</th><th scope="col">${T('spread')}</th></tr></thead><tbody>${body}</tbody></table></div>
       <p class="foreca"><a href="https://www.foreca.fi/${place ? 'Finland/' + encodeURIComponent(place.replace(/ /g, '_')) : ''}" target="_blank" rel="noopener">${esc(T('foreca', { n: place || 'foreca.fi' }))}</a> <span>${T('forecaNote')}</span></p></div><p class="hint">${T('dragHint')}</p>`;
   }
