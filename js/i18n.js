@@ -12,6 +12,7 @@
     favs: ['Omat paikat', 'Saved spots'], 
     theme: ['Vaihda tumma tai vaalea', 'Switch dark or light'], lang: ['EN', 'FI'], langAria: ['Switch to English', 'Vaihda suomeksi'],
     near: ['lähellä: {n}', 'near {n}'],
+    pickDay: ['Valitse päivä', 'Choose a day'], today: ['Tänään', 'Today'],
     compare: ['Ennusteet rinnakkain', 'Forecasts side by side'],
     now: ['Nyt', 'Now'], prev: ['Edellinen tunti', 'Previous hour'], next: ['Seuraava tunti', 'Next hour'],
     dragHint: ['Vedä sormella tai hiirellä kuvaajien päällä, niin taulukko ja kaikki kuvaajat siirtyvät samaan hetkeen.', 'Drag across any chart and the table and every chart move to the same moment.'],

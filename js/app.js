@@ -94,8 +94,11 @@
       else if (v.length > 1 && k !== 'sym') sp = Fmt.num(Math.max(...v) - Math.min(...v), dec);
       return `<tr><th scope="row">${T(lab)}${unit ? ` <small>${unit}</small>` : ''}</th>${c.join('')}<td class="n sp">${sp}</td></tr>`;
     }).join('');
+    const today = Fmt.iso(Date.now()), sel = Fmt.iso(t), days = []; for (let q = Src.hourFloor(Date.now()), e = view().t1; q <= e; q += H) { const d = Fmt.iso(q); if (!days.length || days[days.length - 1].d !== d) days.push({ d, q }); }
+    const strip = days.map(x => `<button type="button" data-day="${x.d}" aria-pressed="${x.d === sel}">${x.d === today ? T('today') : `<b>${Fmt.wday(x.q)}</b> ${Fmt.date(x.q)}`}</button>`).join('');
     const place = S.d.fmi && S.d.fmi.region, all = ids.every(i => S.err[i]);
     $('compare').innerHTML = `<div class="h"><h2>${T('compare')}</h2><div class="stepper"><button type="button" data-step="-1" aria-label="${T('prev')}">‹</button><strong aria-live="polite">${Fmt.long(t)}</strong><button type="button" data-step="1" aria-label="${T('next')}">›</button><button type="button" data-step="0" ${isNow ? 'disabled' : ''}>${T('now')}</button></div></div>
+      <div class="scroll days" role="group" aria-label="${T('pickDay')}">${strip}</div>
       ${all ? `<p class="msg">${T('offline')} <button type="button" class="link" data-act="retry">${T('retry')}</button></p>` : ''}
       <div class="card"><div class="scroll"><table class="cmp"><thead><tr><td></td>${MODELS.map(m => `<th scope="col"><i class="sw k-${m.id}"></i><span class="lng">${nm(m)}</span><span class="srt">${m.id === 'fmi' && I18N.lang === 'fi' ? 'Ilmat. laitos' : nm(m)}</span></th>`).join('')}<th scope="col"><i class="sw k-obs"></i>${T('measured')}</th><th scope="col">${T('spread')}</th></tr></thead><tbody>${body}</tbody></table></div>
       <p class="foreca"><a href="https://www.foreca.fi/${place ? 'Finland/' + encodeURIComponent(place.replace(/ /g, '_')) : ''}" target="_blank" rel="noopener">${esc(T('foreca', { n: place || 'foreca.fi' }))}</a> <span>${T('forecaNote')}</span></p></div><p class="hint">${T('dragHint')}</p>`;
@@ -193,7 +196,11 @@
 
   /* ---------- render ---------- */
   function keepScroll(fn) { const f = document.activeElement, i = f && f.hasAttribute && f.hasAttribute('data-plot') ? [...document.querySelectorAll('[data-plot]')].indexOf(f) : -1, sc = [...document.querySelectorAll('.scroll')].map(e => e.scrollLeft); fn(); document.querySelectorAll('.scroll').forEach((e, k) => { e.scrollLeft = sc[k] || 0; }); if (i >= 0) { const p = document.querySelectorAll('[data-plot]')[i]; if (p) p.focus({ preventScroll: true }); } }
-  function renderTime() { keepScroll(() => { renderCompare(); renderCharts(); if ((S.mode || autoMode()) === 'sea' || !$('water').innerHTML) renderWater(); }); renderSky(); }
+  /* Keep the chosen day visible in the day row. */
+  function showDay() { const b = document.querySelector('.days [aria-pressed=true]'), p = b && b.parentNode; if (!p) return; const l = b.offsetLeft - p.offsetLeft; if (l < p.scrollLeft + 8) p.scrollLeft = l - 40; else if (l + b.offsetWidth > p.scrollLeft + p.clientWidth - 8) p.scrollLeft = l + b.offsetWidth - p.clientWidth + 40; }
+  /* The same hour on another day, or the nearest hour that day has. */
+  function toDay(d) { const v = view(), h = Fmt.hour(S.cur); let best = null, gap = 99; for (let t = v.t0; t <= v.t1; t += H) if (Fmt.iso(t) === d) { const g = Math.abs(Fmt.hour(t) - h); if (g < gap) { gap = g; best = t; } } if (best != null) setCur(best); }
+  function renderTime() { keepScroll(() => { renderCompare(); renderCharts(); if ((S.mode || autoMode()) === 'sea' || !$('water').innerHTML) renderWater(); }); showDay(); renderSky(); }
   function render() { if (!S.naming || !$('nameform')) renderSpot(); renderFavs(); renderCtl(); renderStation(); keepScroll(() => { renderCompare(); renderCharts(); renderWater(); }); renderSky(); marks(); }
   function texts() {
     document.documentElement.lang = I18N.lang; document.title = T('title');
@@ -220,6 +227,7 @@
     else if (d.src) { S.hidden[d.src] = !S.hidden[d.src]; renderCtl(); renderTime(); const n = document.querySelector(`[data-src="${d.src}"]`); n && n.focus(); }
     else if (d.range) { S.range = +d.range; store.set('range', S.range); const v = view(); if (S.cur < v.t0 || S.cur > v.t1) S.cur = Src.hourFloor(Date.now()); renderCtl(); renderTime(); const n = document.querySelector(`[data-range="${d.range}"]`); n && n.focus(); }
     else if (d.step) { const s = +d.step; setCur(s ? S.cur + s * H : Date.now() - H / 2); const q = `[data-step="${s || 1}"]`; requestAnimationFrame(() => requestAnimationFrame(() => { const n = document.querySelector(q); n && n.focus({ preventScroll: true }); })); }
+    else if (d.day) { toDay(d.day); requestAnimationFrame(() => requestAnimationFrame(() => { const n = document.querySelector(`[data-day="${d.day}"]`); n && n.focus({ preventScroll: true }); })); }
     else if (d.mode) { S.mode = d.mode; renderWater(); const n = document.querySelector(`[data-mode="${d.mode}"]`); n && n.focus(); }
     else if (d.act === 'fav') { S.naming = true; renderSpot(); $('nm').focus(); $('nm').select(); }
     else if (d.act === 'cancel') { S.naming = false; renderSpot(); }
