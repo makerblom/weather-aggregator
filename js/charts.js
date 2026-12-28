@@ -68,10 +68,10 @@ const cursor = (v, w, top, bottom) => { const x = n1(X(v, w)(v.cur)); return `<l
   const svg = (w, h, s, name) => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${name || ''}">${s}</svg>`;
 
   /* Weather icon and moon, drawn from the unified symbol. */
-  function icon(s) {
+  function icon(s, night) {
     if (!s) return '';
     const sun = '<circle class="i-sun" cx="{x}" cy="{y}" r="{r}"/>', cloud = '<path class="i-cloud" d="M9 24a6 6 0 0 1 .6-12A8 8 0 0 1 25 13.500a5.300 5.300 0 0 1 0 10.500z"/>';
-    let g = ''; const S = (x, y, r) => sun.replace('{x}', x).replace('{y}', y).replace('{r}', r);
+    let g = ''; const S = (x, y, r) => night ? `<path class="i-moon" transform="translate(${x} ${y}) scale(${r / 8})" d="M2.500 -8.500A8.500 8.500 0 1 0 8.500 3.500 7 7 0 0 1 2.500 -8.500z"/>` : sun.replace('{x}', x).replace('{y}', y).replace('{r}', r);
     if (s.sky === 'clear') g = S(16, 16, 8); else if (s.sky === 'fog') g = '<path class="i-line" d="M5 12h22M8 17h18M5 22h20"/>'; else g = (s.sky === 'partly' ? S(21, 10, 6) : '') + cloud;
     if (s.wet) for (let i = 0; i < s.lvl; i++) { const x = 17 + (i - (s.lvl - 1) / 2) * 6; g += s.wet === 'snow' || (s.wet === 'sleet' && i % 2) ? `<circle class="i-snow" cx="${x}" cy="28.500" r="1.700"/>` : `<path class="i-rain" d="M${x + 1} 26l-2 5"/>`; }
     if (s.thunder) g += '<path class="i-bolt" d="M17 15l-4 6h4l-2 6 6-8h-4l2-4z"/>';

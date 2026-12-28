@@ -6,7 +6,7 @@
   const MODELS = [{ id: 'yr', name: 'Yr', short: 'Yr', url: 'https://www.yr.no' }, { id: 'fmi', name: 'Ilmatieteen laitos', nameEn: 'FMI', short: 'IL', shortEn: 'FMI' }];
   const nm = m => I18N.lang === 'en' && m.nameEn || m.name, sh = m => I18N.lang === 'en' && m.shortEn || m.short;
 
-  const S = { lat: 60.1, lon: 24.9, name: '', cur: Src.hourFloor(Date.now()), range: store.get('range', innerWidth < 700 ? 2 : 5), favs: store.get('favs', []), hidden: {}, d: {}, err: {}, mode: null, stn: null, naming: false, loaded: 0 };
+  const S = { lat: 60.1, lon: 24.9, name: '', cur: Src.hourFloor(Date.now()), range: store.get('range', innerWidth < 700 ? 2 : 5), favs: store.get('favs', []), hidden: {}, d: {}, err: {}, mode: null, day: '', open: new Set(), stn: null, naming: false, loaded: 0 };
   let token = 0;
 
   /* Nearest value to time t in a list of {t, v}, within limit hours. */
@@ -55,7 +55,7 @@
     const l = o.latest, v = k => l[k] ? l[k].v : null, tile = (label, val, unit, foot, cls, extra) => `<div class="card tile ${cls || ''}"><h3>${label}</h3><p class="val">${val}<span>${unit}</span></p>${extra || ''}<p class="foot">${foot || ''}</p></div>`;
     const day = col(o.rows, 'temp').filter(p => p.v != null && p.t > Date.now() - 24.5 * H).map(p => p.v), t = l.t2m || l.ws_10min || Object.values(l)[0];
     if (v('t2m') != null) day.push(v('t2m'));
-    let h = `<div class="card now"><div class="nowtop"><div><h3>${T('station')}</h3><select id="stn" aria-label="${T('stationPick')}">${o.list.map(s => `<option value="${esc(s.fmisid)}" ${s.fmisid === o.wind.fmisid ? 'selected' : ''}>${esc(s.name)}, ${Fmt.num(s.d)} km</option>`).join('')}</select></div>${o.sym ? Charts.icon(o.sym) : ''}</div>
+    let h = `<div class="card now"><div class="nowtop"><div><h3>${T('station')}</h3><select id="stn" aria-label="${T('stationPick')}">${o.list.map(s => `<option value="${esc(s.fmisid)}" ${s.fmisid === o.wind.fmisid ? 'selected' : ''}>${esc(s.name)}, ${Fmt.num(s.d)} km</option>`).join('')}</select></div>${o.sym ? Charts.icon(o.sym, dark(Date.now())) : ''}</div>
       <p class="temp">${Fmt.num(v('t2m'), 1)}<span>°</span></p><p class="cond">${o.sym ? symText(o.sym) : ''}</p><p class="foot">${day.length > 3 ? T('dayRange', { a: Fmt.num(Math.min(...day), 1), b: Fmt.num(Math.max(...day), 1) }) + '<br>' : ''}${t ? T('measuredAt', { t: Fmt.time(t.t) }) : ''}</p></div>`;
     if (v('ws_10min') != null) h += `<div class="card tile windt"><div><h3>${T('wind')}</h3><p class="val">${Fmt.num(v('ws_10min'), 1)}<span>m/s</span></p><p class="foot">${v('wg_10min') != null ? T('gustOf', { v: Fmt.num(v('wg_10min'), 1) }) + '<br>' : ''}${v('wd_10min') != null ? T('fromDir', { v: Fmt.dir(v('wd_10min')) }) + ' ' + Math.round(v('wd_10min')) + '°' : ''}</p></div>${Charts.compass(v('wd_10min'))}</div>`;
     if (v('p_sea') != null) { const p = pressure(); h += tile(T('pres'), Fmt.num(v('p_sea'), 1), 'hPa', (p && p.d3 != null ? T('c3h', { v: Fmt.signed(p.d3, 1) }) : '') + (o.pres.fmisid !== o.wind.fmisid ? '<br>' + T('pFrom', { n: esc(o.pres.name) }) : ''), 'prest', p ? `<div class="ptr">${trendArrow(p.d3 == null ? 0 : p.d3, 1, T(p.word))}</div>` : ''); }
@@ -80,29 +80,57 @@
   const trendArrow = (v, lim, text) => { const k = Math.abs(v) < lim ? 0 : v > 0 ? 1 : -1; return `<span class="trend"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="${k > 0 ? 'M3 14L14 4M7 4H14V11' : k < 0 ? 'M3 4L14 14M7 14H14V7' : 'M2 9H15M11 5L15 9L11 13'}"/></svg>${text}</span>`; };
   const symText = s => s ? T('w_' + (s.thunder ? 'thunder' : s.wet ? (s.lvl === 1 ? 'l' : s.lvl === 3 ? 'h' : '') + s.wet : s.sky)) : '–';
   const arrow = d => d == null ? '' : `<svg class="ar" width="16" height="16" viewBox="-9 -9 18 18" aria-hidden="true"><path transform="rotate(${Math.round(d + 180)})" d="M0 8V-7M-5-1L0-7L5-1"/></svg>`;
-  function renderCompare() {
-    const t = S.cur, ids = ['yr', 'fmi'], isNow = t === Src.hourFloor(Date.now());
-    const R = [['weather', 'sym'], ['wind', 'wind', 1, 'm/s'], ['gust', 'gust', 1, 'm/s'], ['dir', 'dir'], ['pres', 'pres', 1, 'hPa'], ['temp', 'temp', 1, '°C'], ['rain', 'rain', 1, 'mm/h'], ['pop', 'pop', 0, '%'], ['hum', 'hum', 0, '%'], ['cloud', 'cloud', 0, '%']];
-    const body = R.map(([lab, k, dec, unit]) => {
-      const c = [...ids, 'obs'].map(id => {
-        const v = value(id, k, t); if (v == null) return `<td class="na">${S.d[id] || S.err[id] ? '–' : ''}</td>`;
-        if (k === 'sym') return `<td class="sym">${Charts.icon(v)}<small>${symText(v)}</small></td>`;
+  /* ---- Hour by hour: both forecasts for one whole day, each hour opens to the full comparison ---- */
+  const IDS = ['yr', 'fmi'], thisHour = () => Src.hourFloor(Date.now());
+  const FULL = [['weather', 'sym'], ['wind', 'wind', 1, 'm/s'], ['gust', 'gust', 1, 'm/s'], ['dir', 'dir'], ['pres', 'pres', 1, 'hPa'], ['temp', 'temp', 1, '°C'], ['rain', 'rain', 1, 'mm/h'], ['pop', 'pop', 0, '%'], ['hum', 'hum', 0, '%'], ['cloud', 'cloud', 0, '%']];
+  /* Is the sun below the horizon? Good to a few minutes, enough to choose between a sun and a moon. */
+  function dark(t) { const d = t / 864e5 - 10957.5, r = Math.PI / 180, g = (357.529 + .98560028 * d) * r, l = (280.459 + .98564736 * d + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * r, e = 23.439 * r, dec = Math.asin(Math.sin(e) * Math.sin(l)), ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), ha = ((18.697374558 + 24.06570982441908 * d) * 15 + S.lon) * r - ra; return Math.sin(S.lat * r) * Math.sin(dec) + Math.cos(S.lat * r) * Math.cos(dec) * Math.cos(ha) < -.0145; }
+  function details(t) {
+    const now = thisHour(), ids = t < now ? ['obs'] : t === now ? [...IDS, 'obs'] : IDS, both = t >= now; // hours gone by have measurements only, hours ahead forecasts only
+    const body = FULL.filter(q => both || value('obs', q[1], t) != null).map(([lab, k, dec, unit]) => {
+      const c = ids.map(id => {
+        const v = value(id, k, t); if (v == null) return '<td class="na">–</td>';
+        if (k === 'sym') return `<td class="sym">${Charts.icon(v, dark(t + H / 2))}<small>${symText(v)}</small></td>`;
         if (k === 'dir') return `<td>${arrow(v)} <span class="nb">${Math.round(v)}°</span><small>${Fmt.dir(v)}</small></td>`;
         return `<td class="n">${Fmt.num(v, dec)}</td>`;
       });
-      const v = ids.map(id => value(id, k, t)).filter(x => x != null); let sp = '';
-      if (v.length > 1 && k === 'dir') { let m = 0; v.forEach(a => v.forEach(b => { const d = Math.abs(a - b) % 360; m = Math.max(m, Math.min(d, 360 - d)); })); sp = Math.round(m) + '°'; }
-      else if (v.length > 1 && k !== 'sym') sp = Fmt.num(Math.max(...v) - Math.min(...v), dec);
-      return `<tr><th scope="row">${T(lab)}${unit ? ` <small>${unit}</small>` : ''}</th>${c.join('')}<td class="n sp">${sp}</td></tr>`;
+      const v = IDS.map(id => value(id, k, t)).filter(x => x != null); let sp = '';
+      if (v.length > 1 && k === 'dir') { const d = Math.abs(v[0] - v[1]) % 360; sp = Math.round(Math.min(d, 360 - d)) + '°'; }
+      else if (v.length > 1 && k !== 'sym') sp = Fmt.num(Math.abs(v[0] - v[1]), dec);
+      return `<tr><th scope="row">${T(lab)}${unit ? ` <small>${unit}</small>` : ''}</th>${c.join('')}${both ? `<td class="n sp">${sp}</td>` : ''}</tr>`;
     }).join('');
-    const today = Fmt.iso(Date.now()), sel = Fmt.iso(t), days = []; for (let q = Src.hourFloor(Date.now()), e = view().t1; q <= e; q += H) { const d = Fmt.iso(q); if (!days.length || days[days.length - 1].d !== d) days.push({ d, q }); }
-    const strip = days.map(x => `<button type="button" data-day="${x.d}" aria-pressed="${x.d === sel}">${x.d === today ? T('today') : `<b>${Fmt.wday(x.q)}</b> ${Fmt.date(x.q)}`}</button>`).join('');
-    const place = S.d.fmi && S.d.fmi.region, all = ids.every(i => S.err[i]);
-    $('compare').innerHTML = `<div class="h"><h2>${T('compare')}</h2><div class="stepper"><button type="button" data-step="-1" aria-label="${T('prev')}">‹</button><strong aria-live="polite">${Fmt.long(t)}</strong><button type="button" data-step="1" aria-label="${T('next')}">›</button><button type="button" data-step="0" ${isNow ? 'disabled' : ''}>${T('now')}</button></div></div>
+    return `<table class="cmp"><thead><tr><td></td>${!both ? '' : MODELS.map(m => `<th scope="col"><i class="sw k-${m.id}"></i><span class="lng">${nm(m)}</span><span class="srt">${m.id === 'fmi' && I18N.lang === 'fi' ? 'Ilmat. laitos' : nm(m)}</span></th>`).join('')}${ids.includes('obs') ? `<th scope="col"><i class="sw k-obs"></i>${T('measured')}</th>` : ''}${both ? `<th scope="col" class="spc">${T('spread')}</th>` : ''}</tr></thead><tbody>${body}</tbody></table>`;
+  }
+  /* Wind speed in a ring whose tip points the way the wind blows. */
+  const ring = (v, d) => v == null ? '' : `<svg class="ring w${v >= 20.5 ? 3 : v >= 13.5 ? 2 : v >= 7.5 ? 1 : 0}" width="38" height="38" viewBox="-19 -19 38 38" aria-hidden="true">${d == null ? '' : `<path transform="rotate(${Math.round(d + 180)})" d="M0 -18.500L6.500 -11H-6.500z"/>`}<circle r="13"/><text y="5" text-anchor="middle">${Math.round(v)}</text></svg>`;
+  const deg = v => v == null ? '–' : (Math.round(v) > 0 ? '+' : '') + Fmt.num(v) + '°';
+  const mm = v => v == null ? '' : (v < .05 ? '0' : Fmt.num(v, 1)) + ' mm';
+  const DROP = '<svg class="drop" width="10" height="13" viewBox="0 0 10 13" aria-hidden="true"><path d="M5 1C5 1 1 6 1 8.500a4 4 0 0 0 8 0C9 6 5 1 5 1z"/></svg>';
+  function brief(id, t) {
+    if (!S.d[id]) return `<span class="hc none">${S.err[id] ? T('failed') : ''}</span>`;
+    const te = value(id, 'temp', t); if (te == null) return '<span class="hc none">–</span>';
+    const w = value(id, 'wind', t), d = value(id, 'dir', t), p = value(id, 'pop', t), q = value(id, 'rain', t), y = value(id, 'sym', t), row = during(S.d[id].rows, t);
+    return `<span class="hc${row && row.h > 1 ? ' wide' : ''}"><span class="hi">${Charts.icon(y, dark(t + H / 2))}</span><b>${deg(te)}</b>${ring(w, d)}<span class="hr">${DROP}${p == null ? '' : Math.round(p) + '%'}${p != null && q != null ? '<i></i>' : ''}${mm(q)}</span><span class="vh">${symText(y)}, ${T('wind').toLowerCase()} ${Fmt.num(w)} m/s ${Fmt.dir(d)}</span></span>`;
+  }
+  function past(t) { // forecasts are not available for hours gone by, so show what was measured
+    const v = k => value('obs', k, t), te = v('temp'), g = v('gust'), q = v('rain'); if (te == null && v('wind') == null) return '<span class="hc none obs">–</span>';
+    return `<span class="hc obs"><span class="ob"><i class="sw k-obs"></i>${T('measured')}</span><b>${deg(te)}</b>${ring(v('wind'), v('dir'))}<span class="hr">${g == null ? '' : T('gustOf', { v: Fmt.num(g) })}${g != null && q != null ? '<i></i>' : ''}${q == null ? '' : DROP + mm(q)}</span></span>`;
+  }
+  function hourRow(t) {
+    const now = thisHour(), open = S.open.has(t);
+    return `<li class="hour-row${t < now ? ' gone' : t === now ? ' cur-h' : ''}${open ? ' open' : ''}" data-t="${t}"><button type="button" data-hour="${t}" aria-expanded="${open}"><time>${Fmt.time(t)}${t === now ? `<small>${T('now')}</small>` : ''}</time>${t < now ? past(t) : IDS.map(id => brief(id, t)).join('')}<svg class="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg></button>${open ? `<div class="more-h">${details(t)}</div>` : ''}</li>`;
+  }
+  function renderCompare() {
+    const now = thisHour(), today = Fmt.iso(now), days = []; for (let q = now, e = view().t1; q <= e; q += H) { const d = Fmt.iso(q); if (!days.length || days[days.length - 1].d !== d) days.push({ d, q }); }
+    if (!days.some(x => x.d === S.day)) { S.day = today; S.open.clear(); }
+    const strip = days.map(x => `<button type="button" data-day="${x.d}" aria-pressed="${x.d === S.day}">${x.d === today ? T('today') : `<b>${Fmt.wday(x.q)}</b> ${Fmt.date(x.q)}`}</button>`).join('');
+    const hours = []; for (let q = now - 25 * H, e = view().t1 + 25 * H; q <= e; q += H) if (Fmt.iso(q) === S.day) hours.push(q);
+    const place = S.d.fmi && S.d.fmi.region, all = IDS.every(i => S.err[i]), wide = IDS.some(id => S.d[id] && hours.some(t => { const r = during(S.d[id].rows, t); return r && r.h > 1; }));
+    $('compare').innerHTML = `<div class="h"><h2>${T('compare')}</h2><span class="dname">${Fmt.full(hours[12] || hours[0])}</span></div>
       <div class="scroll days" role="group" aria-label="${T('pickDay')}">${strip}</div>
       ${all ? `<p class="msg">${T('offline')} <button type="button" class="link" data-act="retry">${T('retry')}</button></p>` : ''}
-      ${t < Src.hourFloor(Date.now()) ? `<p class="past-note">${T('pastNote')} <button type="button" class="link" data-step="0">${T('pastNow')}</button></p>` : ''}
-      <div class="card"><div class="scroll"><table class="cmp"><thead><tr><td></td>${MODELS.map(m => `<th scope="col"><i class="sw k-${m.id}"></i><span class="lng">${nm(m)}</span><span class="srt">${m.id === 'fmi' && I18N.lang === 'fi' ? 'Ilmat. laitos' : nm(m)}</span></th>`).join('')}<th scope="col"><i class="sw k-obs"></i>${T('measured')}</th><th scope="col">${T('spread')}</th></tr></thead><tbody>${body}</tbody></table></div>
+      <div class="card hours"><div class="hh" aria-hidden="true"><span></span>${MODELS.map(m => `<span><i class="sw k-${m.id}"></i>${nm(m)}</span>`).join('')}<span></span></div><ul>${hours.map(hourRow).join('')}</ul>
+      <p class="note">${T('hoursNote')}${wide ? ' ' + T('wideNote') : ''}</p>
       <p class="foreca"><a href="https://www.foreca.fi/${place ? 'Finland/' + encodeURIComponent(place.replace(/ /g, '_')) : ''}" target="_blank" rel="noopener">${esc(T('foreca', { n: place || 'foreca.fi' }))}</a> <span>${T('forecaNote')}</span></p></div><p class="hint">${T('dragHint')}</p>`;
   }
   const visible = () => MODELS.filter(m => !S.hidden[m.id] && S.d[m.id]);
@@ -203,7 +231,7 @@
   function showDay() { const b = document.querySelector('.days [aria-pressed=true]'), p = b && b.parentNode; if (!p) return; const l = b.offsetLeft - p.offsetLeft; if (l < p.scrollLeft + 8) p.scrollLeft = l - 40; else if (l + b.offsetWidth > p.scrollLeft + p.clientWidth - 8) p.scrollLeft = l + b.offsetWidth - p.clientWidth + 40; }
   /* The same hour on another day, or the nearest hour that day has. */
   function toDay(d) { const v = view(), h = Fmt.hour(S.cur); let best = null, gap = 99; for (let t = v.t0; t <= v.t1; t += H) if (Fmt.iso(t) === d) { const g = Math.abs(Fmt.hour(t) - h); if (g < gap) { gap = g; best = t; } } if (best != null) setCur(best); }
-  function renderTime() { keepScroll(() => { renderCompare(); renderCharts(); if ((S.mode || autoMode()) === 'sea' || !$('water').innerHTML) renderWater(); }); showDay(); renderSky(); }
+  function renderTime() { keepScroll(() => { renderCharts(); if ((S.mode || autoMode()) === 'sea' || !$('water').innerHTML) renderWater(); }); renderSky(); }
   function render() { if (!S.naming || !$('nameform')) renderSpot(); renderFavs(); renderCtl(); renderStation(); keepScroll(() => { renderCompare(); renderCharts(); renderWater(); }); renderSky(); marks(); }
   function texts() {
     document.documentElement.lang = I18N.lang; document.title = T('title');
@@ -254,9 +282,9 @@
     if (d.fav) { const f = S.favs[d.fav]; go(f.lat, f.lon, f.name); }
     else if (d.del) { S.favs.splice(d.del, 1); store.set('favs', S.favs); renderFavs(); renderSpot(); }
     else if (d.src) { S.hidden[d.src] = !S.hidden[d.src]; renderCtl(); renderTime(); const n = document.querySelector(`[data-src="${d.src}"]`); n && n.focus(); }
-    else if (d.range) { S.range = +d.range; store.set('range', S.range); const v = view(); if (S.cur < v.t0 || S.cur > v.t1) S.cur = Src.hourFloor(Date.now()); renderCtl(); renderTime(); const n = document.querySelector(`[data-range="${d.range}"]`); n && n.focus(); }
-    else if (d.step) { const s = +d.step; setCur(s ? S.cur + s * H : Date.now() - H / 2); const q = `[data-step="${s || 1}"]`; requestAnimationFrame(() => requestAnimationFrame(() => { const n = document.querySelector(q); n && n.focus({ preventScroll: true }); })); }
-    else if (d.day) { toDay(d.day); requestAnimationFrame(() => requestAnimationFrame(() => { const n = document.querySelector(`[data-day="${d.day}"]`); n && n.focus({ preventScroll: true }); })); }
+    else if (d.range) { S.range = +d.range; store.set('range', S.range); const v = view(); if (S.cur < v.t0 || S.cur > v.t1) S.cur = Src.hourFloor(Date.now()); renderCtl(); keepScroll(renderCompare); showDay(); renderTime(); const n = document.querySelector(`[data-range="${d.range}"]`); n && n.focus(); }
+    else if (d.day) { S.day = d.day; S.open.clear(); keepScroll(renderCompare); showDay(); toDay(d.day); const n = document.querySelector(`[data-day="${d.day}"]`); n && n.focus({ preventScroll: true }); }
+    else if (d.hour) { const t = +d.hour, li = b.parentNode; if (!S.open.delete(t)) S.open.add(t); li.insertAdjacentHTML('afterend', hourRow(t)); const n = li.nextSibling; li.remove(); n.firstChild.focus({ preventScroll: true }); setCur(t); }
     else if (d.mode) { S.mode = d.mode; renderWater(); const n = document.querySelector(`[data-mode="${d.mode}"]`); n && n.focus(); }
     else if (d.act === 'fav') { S.naming = true; renderSpot(); $('nm').focus(); $('nm').select(); }
     else if (d.act === 'cancel') { S.naming = false; renderSpot(); }
@@ -288,7 +316,7 @@
   $('theme').onclick = () => { const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; r.dataset.theme = dark ? 'light' : 'dark'; store.set('theme', r.dataset.theme); };
   let lastW = 0; new ResizeObserver(() => { const w = width(); if (w !== lastW) { lastW = w; keepScroll(() => { renderCharts(); renderWater(); }); } }).observe($('charts'));
   // Refresh when the page has been open for a while and is looked at again.
-  const stale = () => { if (document.hidden || S.naming || Date.now() - S.loaded < 20 * 6e4) return; const atNow = Math.abs(S.cur - S.loaded) < H; if (atNow) S.cur = Src.hourFloor(Date.now()); const m = S.mode; Src.clear(); load(); S.mode = m; MapView.refresh(); };
+  const stale = () => { if (document.hidden || S.naming || Date.now() - S.loaded < 20 * 6e4) return; const atNow = Math.abs(S.cur - S.loaded) < H; if (atNow) S.cur = Src.hourFloor(Date.now()); if (S.day < Fmt.iso(Date.now())) S.day = ''; const m = S.mode; Src.clear(); load(); S.mode = m; MapView.refresh(); };
   document.addEventListener('visibilitychange', stale); setInterval(stale, 6e4);
 
   /* ---------- start ---------- */

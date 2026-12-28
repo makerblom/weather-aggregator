@@ -25,9 +25,10 @@ The app is in Finnish and English and works on phones and computers. There is no
 ## How to use it
 
 1. **Pick a spot.** Search for a place or lake, tap the map, or use your location.
-2. **Compare.** Drag across any chart. The table and all the other charts move to the same hour.
-3. **Play the radar.** Blue on the timeline is measured rain, purple is forecast. You can choose 5 or 15 minute steps and change the speed.
-4. **Save your spots.** Your regular places stay at the top of the page.
+2. **Compare hour by hour.** Choose a day to see both forecasts from 00 to 24. Tap an hour for wind, gusts, pressure, humidity and more.
+3. **Read the charts.** Drag across any chart to see the values, and all the other charts move to the same hour.
+4. **Play the radar.** Blue on the timeline is measured rain, purple is forecast. You can choose 5 or 15 minute steps and change the speed.
+5. **Save your spots.** Your regular places stay at the top of the page.
 
 ## Good to know
 
