@@ -20,7 +20,7 @@
   const width = full => { const c = $('charts').clientWidth, pad = c < 560 ? 32 : 48, two = c >= 860; return Math.max(240, two && !full ? (c - 20) / 2 - pad : c - pad); };
   const value = (id, k, t) => {
     const rows = id === 'obs' ? S.d.obs && S.d.obs.rows : S.d[id] && S.d[id].rows; if (!rows) return null;
-    if (id === 'obs' && k === 'sym') return t === Src.hourFloor(Date.now()) ? S.d.obs.sym : null;
+    if (id === 'obs' && k === 'sym') { const q = t !== Src.hourFloor(Date.now()) && rows.find(x => x.t === t); return q ? q.sym : t === Src.hourFloor(Date.now()) ? S.d.obs.sym : null; }
     if (k === 'rain' || k === 'pop' || k === 'sym') { const r = during(rows, t); return r ? r[k] : null; }
     const p = at(col(rows, k), t, id === 'obs' ? .5 : 3); return p ? p.v : null;
   };
@@ -112,13 +112,13 @@
     const w = value(id, 'wind', t), d = value(id, 'dir', t), p = value(id, 'pop', t), q = value(id, 'rain', t), y = value(id, 'sym', t), row = during(S.d[id].rows, t);
     return `<span class="hc${row && row.h > 1 ? ' wide' : ''}"><span class="hi">${Charts.icon(y, dark(t + H / 2))}</span><b>${deg(te)}</b>${ring(w, d)}<span class="hr">${DROP}${p == null ? '' : Math.round(p) + '%'}${p != null && q != null ? '<i></i>' : ''}${mm(q)}</span><span class="vh">${symText(y)}, ${T('wind').toLowerCase()} ${Fmt.num(w)} m/s ${Fmt.dir(d)}</span></span>`;
   }
-  function past(t) { // forecasts are not available for hours gone by, so show what was measured
-    const v = k => value('obs', k, t), te = v('temp'), g = v('gust'), q = v('rain'); if (te == null && v('wind') == null) return '<span class="hc none obs">–</span>';
-    return `<span class="hc obs"><span class="ob"><i class="sw k-obs"></i>${T('measured')}</span><b>${deg(te)}</b>${ring(v('wind'), v('dir'))}<span class="hr">${g == null ? '' : T('gustOf', { v: Fmt.num(g) })}${g != null && q != null ? '<i></i>' : ''}${q == null ? '' : DROP + mm(q)}</span></span>`;
+  function past(t) { // forecasts are not available for hours gone by, so show what was measured, laid out like a forecast
+    const v = k => value('obs', k, t), te = v('temp'), w = v('wind'), g = v('gust'), q = v('rain'), hu = v('hum'), y = v('sym'); if (te == null && w == null) return '<span class="hc none">–</span><span></span>';
+    return `<span class="hc"><span class="hi">${Charts.icon(y, dark(t))}</span><b>${deg(te)}</b>${ring(w, v('dir')) || '<span></span>'}<span class="hr">${q == null ? '' : DROP + mm(q)}</span><span class="vh">${symText(y)}, ${T('wind').toLowerCase()} ${Fmt.num(w)} m/s ${Fmt.dir(v('dir'))}</span></span><span class="hx">${g == null ? '' : `<span>${T('gustOf', { v: Fmt.num(g) })}</span>`}${hu == null ? '' : `<span>${T('hum')} ${Math.round(hu)} %</span>`}</span>`;
   }
   function hourRow(t) {
     const now = thisHour(), open = S.open.has(t);
-    return `<li class="hour-row${t < now ? ' gone' : t === now ? ' cur-h' : ''}${open ? ' open' : ''}" data-t="${t}"><button type="button" data-hour="${t}" aria-expanded="${open}"><time>${Fmt.time(t)}${t === now ? `<small>${T('now')}</small>` : ''}</time>${t < now ? past(t) : IDS.map(id => brief(id, t)).join('')}<svg class="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg></button>${open ? `<div class="more-h">${details(t)}</div>` : ''}</li>`;
+    return `<li class="hour-row${t < now ? ' gone' : t === now ? ' cur-h' : ''}${open ? ' open' : ''}" data-t="${t}"><button type="button" data-hour="${t}" aria-expanded="${open}"><time>${Fmt.time(t)}${t === now ? `<small>${T('now')}</small>` : t < now ? `<small class="ms">${T('measured')}</small>` : ''}</time>${t < now ? past(t) : IDS.map(id => brief(id, t)).join('')}<svg class="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg></button>${open ? `<div class="more-h">${details(t)}</div>` : ''}</li>`;
   }
   function renderCompare() {
     const now = thisHour(), today = Fmt.iso(now), days = []; for (let q = now, e = view().t1; q <= e; q += H) { const d = Fmt.iso(q); if (!days.length || days[days.length - 1].d !== d) days.push({ d, q }); }
@@ -126,10 +126,11 @@
     const strip = days.map(x => `<button type="button" data-day="${x.d}" aria-pressed="${x.d === S.day}">${x.d === today ? T('today') : `<b>${Fmt.wday(x.q)}</b> ${Fmt.date(x.q)}`}</button>`).join('');
     const hours = []; for (let q = now - 25 * H, e = view().t1 + 25 * H; q <= e; q += H) if (Fmt.iso(q) === S.day) hours.push(q);
     const place = S.d.fmi && S.d.fmi.region, all = IDS.every(i => S.err[i]), wide = IDS.some(id => S.d[id] && hours.some(t => { const r = during(S.d[id].rows, t); return r && r.h > 1; }));
+    const head = `<div class="hh${hours[0] < now ? ' mid' : ''}" aria-hidden="true"><span></span>${MODELS.map(m => `<span><i class="sw k-${m.id}"></i>${nm(m)}</span>`).join('')}<span></span></div>`;
     $('compare').innerHTML = `<div class="h"><h2>${T('compare')}</h2><span class="dname">${Fmt.full(hours[12] || hours[0])}</span></div>
       <div class="scroll days" role="group" aria-label="${T('pickDay')}">${strip}</div>
       ${all ? `<p class="msg">${T('offline')} <button type="button" class="link" data-act="retry">${T('retry')}</button></p>` : ''}
-      <div class="card hours"><div class="hh" aria-hidden="true"><span></span>${MODELS.map(m => `<span><i class="sw k-${m.id}"></i>${nm(m)}</span>`).join('')}<span></span></div><ul>${hours.map(hourRow).join('')}</ul>
+      <div class="card hours">${hours[0] < now ? `<div class="hh"><span></span><span class="mh"><i class="sw k-obs"></i>${T('measured')}<small>${S.d.obs && S.d.obs.wind ? esc(S.d.obs.wind.name) : ''}</small></span></div><ul>${hours.filter(t => t < now).map(hourRow).join('')}</ul>` : ''}${head}<ul>${hours.filter(t => t >= now).map(hourRow).join('')}</ul>
       <p class="note">${T('hoursNote')}${wide ? ' ' + T('wideNote') : ''}</p>
       <p class="foreca"><a href="https://www.foreca.fi/${place ? 'Finland/' + encodeURIComponent(place.replace(/ /g, '_')) : ''}" target="_blank" rel="noopener">${esc(T('foreca', { n: place || 'foreca.fi' }))}</a> <span>${T('forecaNote')}</span></p></div><p class="hint">${T('dragHint')}</p>`;
   }

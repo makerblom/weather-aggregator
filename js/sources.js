@@ -128,14 +128,14 @@
     const list = []; for (const s of near) if (s.param !== 'p_sea' && !list.some(x => x.fmisid === s.fmisid)) list.push(s);
     const w = list.find(s => s.fmisid === id) || near.find(s => s.param === 'ws_10min') || list[0]; if (!w) return { rows: [], list: [], latest: {} };
     const ps = near.filter(s => s.param === 'p_sea'), p = ps.find(s => s.fmisid === w.fmisid) || ps[0];
-    const hist = i => fmi(`fmi::observations::weather::timevaluepair&fmisid=${i}&parameters=ws_10min,wg_10min,wd_10min,t2m,r_1h,p_sea,rh,n_man&timestep=60&starttime=${iso(now - 72 * H)}`);
+    const hist = i => fmi(`fmi::observations::weather::timevaluepair&fmisid=${i}&parameters=ws_10min,wg_10min,wd_10min,t2m,r_1h,p_sea,rh,n_man,wawa&timestep=60&starttime=${iso(now - 72 * H)}`);
     const recent = i => fmi(`fmi::observations::weather::timevaluepair&fmisid=${i}&parameters=t2m,ws_10min,wg_10min,wd_10min,rh,td,r_1h,ri_10min,snow_aws,p_sea,vis,n_man,wawa&starttime=${iso(now - 3 * H)}`, 5 * 6e4);
     const other = p && p.fmisid !== w.fmisid;
     const [a, b, c, d] = await Promise.all([hist(w.fmisid), other ? hist(p.fmisid) : null, recent(w.fmisid), other ? recent(p.fmisid) : null]);
     const pick = (x, y) => [...x.filter(s => s.param !== 'p_sea'), ...(y || x).filter(s => s.param === 'p_sea')];
     const raw = pick(a, b), rain = raw.find(s => s.param === 'r_1h'), wet = rain ? rain.pts.filter(q => q.v != null && q.t > now - 24 * H) : [];
-    const rowsAll = rainToStart(rows(raw, { ws_10min: 'wind', wg_10min: 'gust', wd_10min: 'dir', t2m: 'temp', r_1h: 'rain', p_sea: 'pres', rh: 'hum', n_man: 'okta' }));
-    rowsAll.forEach(r => { if (r.okta != null && r.okta <= 8) r.cloud = r.okta / 8 * 100; });
+    const rowsAll = rainToStart(rows(raw, { ws_10min: 'wind', wg_10min: 'gust', wd_10min: 'dir', t2m: 'temp', r_1h: 'rain', p_sea: 'pres', rh: 'hum', n_man: 'okta', wawa: 'wawa' }));
+    rowsAll.forEach(r => { if (r.okta != null && r.okta <= 8) r.cloud = r.okta / 8 * 100; r.sym = obsSym(r.wawa, r.okta); });
     const latest = {}; for (const s of pick(c, d)) { const l = last(s, 100 * 6e4); if (l) latest[s.param] = l; }
     const code = latest.wawa && latest.wawa.v, ok = latest.n_man && latest.n_man.v;
     return { rows: rowsAll, wind: w, pres: p, list: list.slice(0, 8), latest, sym: obsSym(code, ok), rain24: wet.length > 20 ? wet.reduce((x, q) => x + q.v, 0) : null };
