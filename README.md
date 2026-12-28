@@ -1,3 +1,5 @@
+<img src="icon-512.png" alt="" width="96">
+
 # Weather Aggregator
 
 **Fishing weather for the Finnish coast and lakes, on one page.**
@@ -12,20 +14,24 @@ The app is in Finnish and English and works on phones and computers. There is no
 
 ## What you can see
 
-- **Forecasts side by side.** Yr and the Finnish Meteorological Institute (FMI) for up to 10 days: wind, gusts, wind direction, air pressure, temperature, rain, humidity and cloud cover. A separate column shows how much they disagree.
+- **Hour by hour, side by side.** Yr and the Finnish Meteorological Institute (FMI) for a whole day at a time, up to 10 days ahead: weather, temperature, wind and rain.
+- **Details for any hour.** Tap an hour for gusts, wind direction, air pressure, humidity and cloud cover, and see how much the two forecasts disagree. Hours that have passed show what was actually measured.
+- **Charts.** Three days of measurements followed by both forecasts for wind, gusts, air pressure, rain and temperature.
 - **Weather station.** The latest readings from the nearest FMI station. You can switch to another station nearby.
-- **Air pressure trend.** Three days of measured pressure, followed by the forecasts.
+- **Air pressure trend.** Whether the pressure is rising or falling, and by how much over 3 hours, 1 day and 3 days.
 - **Rain radar.** The past one or three hours of rain, and a forecast for the next hour.
 - **At sea.** Water level and whether it is rising or falling, wave height, wave buoys and water temperature.
 - **On lakes.** Water level with its weekly trend, water temperature and ice thickness.
 - **Sun and moon.** Rise and set times, and the moon phase.
+
+![Hourly forecasts from Yr and FMI side by side, with one hour opened for details](docs/hours.jpg)
 
 ![Wind, gust and air pressure charts comparing two forecasts with measurements](docs/charts.jpg)
 
 ## How to use it
 
 1. **Pick a spot.** Search for a place or lake, tap the map, or use your location.
-2. **Compare hour by hour.** Choose a day to see both forecasts from 00 to 24. Tap an hour for wind, gusts, pressure, humidity and more.
+2. **Compare hour by hour.** Choose a day to see both forecasts for every hour. The number in the ring is the wind speed in m/s, and the tip points the way the wind blows. Tap an hour for more.
 3. **Read the charts.** Drag across any chart to see the values, and all the other charts move to the same hour.
 4. **Play the radar.** Blue on the timeline is measured rain, purple is forecast. You can choose 5 or 15 minute steps and change the speed.
 5. **Save your spots.** Your regular places stay at the top of the page.
