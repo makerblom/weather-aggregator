@@ -120,18 +120,36 @@
     const now = thisHour(), open = S.open.has(t);
     return `<li class="hour-row${t < now ? ' gone' : t === now ? ' cur-h' : ''}${open ? ' open' : ''}" data-t="${t}"><button type="button" data-hour="${t}" aria-expanded="${open}"><time>${Fmt.time(t)}${t === now ? `<small>${T('now')}</small>` : t < now ? `<small class="ms">${T('measured')}</small>` : ''}</time>${t < now ? past(t) : IDS.map(id => brief(id, t)).join('')}<svg class="chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5l4 4 4-4"/></svg></button>${open ? `<div class="more-h">${details(t)}</div>` : ''}</li>`;
   }
+  /* ---- Phones: the same hours side by side, scrolled sideways. The chosen hour opens below. ---- */
+  const phone = matchMedia('(max-width: 620px)');
+  function hourCol(t) {
+    const now = thisHour(), gone = t < now, pct = v => v == null ? '–' : Math.round(v) + '%';
+    const part = id => {
+      const v = k => value(id, k, t), te = v('temp'), row = S.d[id] && during(S.d[id].rows, t);
+      return `<span class="hs${id !== 'obs' && row && row.h > 1 ? ' wide' : ''}"><span class="hi">${Charts.icon(v('sym'), dark(t + (gone ? 0 : H / 2)))}</span><b>${deg(te)}</b>${ring(v('wind'), v('dir')) || '<span class="ring"></span>'}<span class="p">${id === 'obs' ? '' : pct(v('pop'))}</span><span class="q">${mm(v('rain')) || '–'}</span><span class="vh">${symText(v('sym'))}, ${T('wind').toLowerCase()} ${Fmt.num(v('wind'))} m/s ${Fmt.dir(v('dir'))}</span></span>`;
+    };
+    const extra = () => { const g = value('obs', 'gust', t), h = value('obs', 'hum', t); return `<span class="hs ex"><small>${T('gust')}</small><b>${Fmt.num(g)}</b><small>m/s</small><small class="sep">${T('hum')}</small><b>${h == null ? '–' : Math.round(h)}</b><small>%</small></span>`; };
+    return `<button type="button" class="hcol${t === now ? ' cur-h' : ''}${S.open.has(t) ? ' open' : ''}" data-hour="${t}" aria-expanded="${S.open.has(t)}"><time>${Fmt.time(t)}<small class="${gone ? 'ms' : ''}">${t === now ? T('now') : gone ? T('measured') : ''}</small></time>${gone ? part('obs') + extra() : IDS.map(part).join('')}</button>`;
+  }
+  function strip(hours) {
+    const now = thisHour(), group = (list, a, b) => list.length ? `<div class="hg">${[a, b].map((x, i) => `<div class="hl l${i}" aria-hidden="true"><span>${x}</span></div>`).join('')}${list.map(hourCol).join('')}</div>` : '', open = hours.find(t => S.open.has(t));
+    return `<div class="hstrip scroll" tabindex="-1">${group(hours.filter(t => t < now), `<i class="sw k-obs"></i>${T('measured')}`, '')}${group(hours.filter(t => t >= now), ...MODELS.map(m => `<i class="sw k-${m.id}"></i>${nm(m)}`))}</div>${open ? `<div class="more-h below"><h3>${Fmt.day(open)} ${Fmt.time(open)}</h3>${details(open)}</div>` : ''}`;
+  }
+  let stripAt = ''; // start today from the current hour, other days from midnight
+  function showHour() { const p = document.querySelector('.hstrip'); if (!p) { stripAt = ''; return; } if (stripAt === S.day) return; stripAt = S.day; const c = p.querySelector('.cur-h'); p.scrollLeft = c ? c.getBoundingClientRect().left - p.getBoundingClientRect().left + p.scrollLeft - 38 : 0; }
+  phone.addEventListener('change', () => { stripAt = ''; if (phone.matches && S.open.size > 1) S.open = new Set([[...S.open].pop()]); renderCompare(); showDay(); showHour(); });
   function renderCompare() {
     const now = thisHour(), today = Fmt.iso(now), days = []; for (let q = now, e = view().t1; q <= e; q += H) { const d = Fmt.iso(q); if (!days.length || days[days.length - 1].d !== d) days.push({ d, q }); }
     if (!days.some(x => x.d === S.day)) { S.day = today; S.open.clear(); }
-    const strip = days.map(x => `<button type="button" data-day="${x.d}" aria-pressed="${x.d === S.day}">${x.d === today ? T('today') : `<b>${Fmt.wday(x.q)}</b> ${Fmt.date(x.q)}`}</button>`).join('');
+    const dayRow = days.map(x => `<button type="button" data-day="${x.d}" aria-pressed="${x.d === S.day}">${x.d === today ? T('today') : `<b>${Fmt.wday(x.q)}</b> ${Fmt.date(x.q)}`}</button>`).join('');
     const hours = []; for (let q = now - 25 * H, e = view().t1 + 25 * H; q <= e; q += H) if (Fmt.iso(q) === S.day) hours.push(q);
     const place = S.d.fmi && S.d.fmi.region, all = IDS.every(i => S.err[i]), wide = IDS.some(id => S.d[id] && hours.some(t => { const r = during(S.d[id].rows, t); return r && r.h > 1; }));
     const head = `<div class="hh${hours[0] < now ? ' mid' : ''}" aria-hidden="true"><span></span>${MODELS.map(m => `<span><i class="sw k-${m.id}"></i>${nm(m)}</span>`).join('')}<span></span></div>`;
     $('compare').innerHTML = `<div class="h"><h2>${T('compare')}</h2><span class="dname">${Fmt.full(hours[12] || hours[0])}</span></div>
-      <div class="scroll days" role="group" aria-label="${T('pickDay')}">${strip}</div>
+      <div class="scroll days" role="group" aria-label="${T('pickDay')}">${dayRow}</div>
       ${all ? `<p class="msg">${T('offline')} <button type="button" class="link" data-act="retry">${T('retry')}</button></p>` : ''}
-      <div class="card hours">${hours[0] < now ? `<div class="hh"><span></span><span class="mh"><i class="sw k-obs"></i>${T('measured')}<small>${S.d.obs && S.d.obs.wind ? esc(S.d.obs.wind.name) : ''}</small></span></div><ul>${hours.filter(t => t < now).map(hourRow).join('')}</ul>` : ''}${head}<ul>${hours.filter(t => t >= now).map(hourRow).join('')}</ul>
-      <p class="note">${T('hoursNote')}${wide ? ' ' + T('wideNote') : ''}</p>
+      <div class="card hours">${phone.matches ? strip(hours) : `${hours[0] < now ? `<div class="hh"><span></span><span class="mh"><i class="sw k-obs"></i>${T('measured')}<small>${S.d.obs && S.d.obs.wind ? esc(S.d.obs.wind.name) : ''}</small></span></div><ul>${hours.filter(t => t < now).map(hourRow).join('')}</ul>` : ''}${head}<ul>${hours.filter(t => t >= now).map(hourRow).join('')}</ul>`}
+      <p class="note">${phone.matches ? T('swipeNote') + ' ' : ''}${T('hoursNote')}${wide ? ' ' + T('wideNote') : ''}</p>
       <p class="foreca"><a href="https://www.foreca.fi/${place ? 'Finland/' + encodeURIComponent(place.replace(/ /g, '_')) : ''}" target="_blank" rel="noopener">${esc(T('foreca', { n: place || 'foreca.fi' }))}</a> <span>${T('forecaNote')}</span></p></div><p class="hint">${T('dragHint')}</p>`;
   }
   const visible = () => MODELS.filter(m => !S.hidden[m.id] && S.d[m.id]);
@@ -233,7 +251,7 @@
   /* The same hour on another day, or the nearest hour that day has. */
   function toDay(d) { const v = view(), h = Fmt.hour(S.cur); let best = null, gap = 99; for (let t = v.t0; t <= v.t1; t += H) if (Fmt.iso(t) === d) { const g = Math.abs(Fmt.hour(t) - h); if (g < gap) { gap = g; best = t; } } if (best != null) setCur(best); }
   function renderTime() { keepScroll(() => { renderCharts(); if ((S.mode || autoMode()) === 'sea' || !$('water').innerHTML) renderWater(); }); renderSky(); }
-  function render() { if (!S.naming || !$('nameform')) renderSpot(); renderFavs(); renderCtl(); renderStation(); keepScroll(() => { renderCompare(); renderCharts(); renderWater(); }); renderSky(); marks(); }
+  function render() { if (!S.naming || !$('nameform')) renderSpot(); renderFavs(); renderCtl(); renderStation(); keepScroll(() => { renderCompare(); renderCharts(); renderWater(); }); showHour(); renderSky(); marks(); }
   function texts() {
     document.documentElement.lang = I18N.lang; document.title = T('title');
     document.querySelectorAll('[data-t]').forEach(e => { e.textContent = T(e.dataset.t); });
@@ -283,8 +301,12 @@
     if (d.fav) { const f = S.favs[d.fav]; go(f.lat, f.lon, f.name); }
     else if (d.del) { S.favs.splice(d.del, 1); store.set('favs', S.favs); renderFavs(); renderSpot(); }
     else if (d.src) { S.hidden[d.src] = !S.hidden[d.src]; renderCtl(); renderTime(); const n = document.querySelector(`[data-src="${d.src}"]`); n && n.focus(); }
-    else if (d.range) { S.range = +d.range; store.set('range', S.range); const v = view(); if (S.cur < v.t0 || S.cur > v.t1) S.cur = Src.hourFloor(Date.now()); renderCtl(); keepScroll(renderCompare); showDay(); renderTime(); const n = document.querySelector(`[data-range="${d.range}"]`); n && n.focus(); }
-    else if (d.day) { S.day = d.day; S.open.clear(); keepScroll(renderCompare); showDay(); toDay(d.day); const n = document.querySelector(`[data-day="${d.day}"]`); n && n.focus({ preventScroll: true }); }
+    else if (d.range) { S.range = +d.range; store.set('range', S.range); const v = view(); if (S.cur < v.t0 || S.cur > v.t1) S.cur = Src.hourFloor(Date.now()); renderCtl(); keepScroll(renderCompare); showDay(); showHour(); renderTime(); const n = document.querySelector(`[data-range="${d.range}"]`); n && n.focus(); }
+    else if (d.day) { S.day = d.day; S.open.clear(); keepScroll(renderCompare); showDay(); showHour(); toDay(d.day); const n = document.querySelector(`[data-day="${d.day}"]`); n && n.focus({ preventScroll: true }); }
+    else if (d.hour && phone.matches) {
+      const t = +d.hour, was = S.open.has(t); S.open.clear(); if (!was) S.open.add(t); keepScroll(renderCompare); const n = document.querySelector(`[data-hour="${t}"]`); n && n.focus({ preventScroll: true });
+      const m = document.querySelector('.more-h.below'); if (m) { const hid = m.getBoundingClientRect().top + 230 - innerHeight; if (hid > 0) scrollBy({ top: hid, behavior: 'smooth' }); } setCur(t); // bring the start of the details into view
+    }
     else if (d.hour) { const t = +d.hour, li = b.parentNode; if (!S.open.delete(t)) S.open.add(t); li.insertAdjacentHTML('afterend', hourRow(t)); const n = li.nextSibling; li.remove(); n.firstChild.focus({ preventScroll: true }); setCur(t); }
     else if (d.mode) { S.mode = d.mode; renderWater(); const n = document.querySelector(`[data-mode="${d.mode}"]`); n && n.focus(); }
     else if (d.act === 'fav') { S.naming = true; renderSpot(); $('nm').focus(); $('nm').select(); }

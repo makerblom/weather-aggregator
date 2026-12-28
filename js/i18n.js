@@ -12,6 +12,7 @@
     favs: ['Omat paikat', 'Saved spots'], 
     theme: ['Vaihda tumma tai vaalea', 'Switch dark or light'], lang: ['EN', 'FI'], langAria: ['Switch to English', 'Vaihda suomeksi'],
     near: ['lähellä: {n}', 'near {n}'],
+    swipeNote: ['Selaa tunteja sivusuunnassa.', 'Swipe sideways through the hours.'],
     hoursNote: ['Paina tuntia, niin näet tarkemmat tiedot. Ympyrässä on tuulen nopeus (m/s) ja kärki osoittaa, minne tuuli puhaltaa. Oranssi: vähintään 8 m/s, punainen: 14 m/s, violetti: 21 m/s.', 'Tap an hour for details. The ring shows wind speed (m/s) and its tip points the way the wind blows. Orange: 8 m/s or more, red: 14 m/s, purple: 21 m/s.'],
     wideNote: ['Himmeämmät tunnit: palvelu antaa ennusteen vain kuuden tunnin välein, ja tunnille näytetään lähin arvo.', 'Fainter hours: the service only gives a forecast every six hours, so the nearest value is shown.'],
     pickDay: ['Valitse päivä', 'Choose a day'], today: ['Tänään', 'Today'],
